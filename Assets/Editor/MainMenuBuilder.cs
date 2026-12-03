@@ -46,6 +46,9 @@ namespace Xunyi.EditorTools
                 return;
             }
 
+            if (File.Exists(LevelBuilderCommon.SampleScenePath))
+                EditorSceneManager.OpenScene(LevelBuilderCommon.SampleScenePath, OpenSceneMode.Single);
+
             EnsureFolders();
             Sprite background = ImportBackground();
             AudioClip bgm = ImportBgm();
@@ -74,10 +77,85 @@ namespace Xunyi.EditorTools
             buttonArea.offsetMin = Vector2.zero;
             buttonArea.offsetMax = Vector2.zero;
 
-            Button startButton = CreateButton(buttonArea, "BtnStart", "开始游戏", new Vector2(310f, 430f), 48);
-            Button settingsButton = CreateButton(buttonArea, "BtnSettings", "设置", new Vector2(770f, 430f), 48);
-            Button achievementsButton = CreateButton(buttonArea, "BtnAchievements", "成就", new Vector2(310f, 230f), 48);
-            Button levelsButton = CreateButton(buttonArea, "BtnLevels", "关卡", new Vector2(770f, 230f), 48);
+            Button startButton = CreateButton(buttonArea, "BtnStart", "启 程 · 寻 秦 腔", new Vector2(310f, 430f), 52,
+                new Color(0.58f, 0.15f, 0.12f, 0.97f));
+            Button settingsButton = CreateButton(buttonArea, "BtnSettings", "设 置", new Vector2(770f, 430f), 46,
+                new Color(0.13f, 0.11f, 0.10f, 0.95f));
+            Button achievementsButton = CreateButton(buttonArea, "BtnAchievements", "成 就", new Vector2(310f, 230f), 46,
+                new Color(0.13f, 0.11f, 0.10f, 0.95f));
+            Button levelsButton = CreateButton(buttonArea, "BtnLevels", "关 卡", new Vector2(770f, 230f), 46,
+                new Color(0.13f, 0.11f, 0.10f, 0.95f));
+
+
+            // ---------------- 水墨开场动画 ----------------
+            Sprite inkSprite = InkButtonSprite();
+
+            // ① 宣纸底：开场实盖，随后化开
+            GameObject paperGo = new GameObject("InkWashOverlay", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            RectTransform paperRect = (RectTransform)paperGo.transform;
+            paperRect.SetParent(canvasRoot, false);
+            Stretch(paperRect);
+            Image paperImg = paperGo.GetComponent<Image>();
+            paperImg.color = new Color(0.95f, 0.93f, 0.88f, 1f);
+            paperImg.raycastTarget = false;
+            CanvasGroup paperGroup = paperGo.GetComponent<CanvasGroup>();
+            paperGroup.blocksRaycasts = false;
+
+            // ② 墨线：自中心向两侧晕开
+            GameObject lineGo = new GameObject("InkLine", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            RectTransform lineRect = (RectTransform)lineGo.transform;
+            lineRect.SetParent(mainMenuRoot.transform, false);
+            lineRect.anchorMin = lineRect.anchorMax = new Vector2(0.5f, 0.70f);
+            lineRect.pivot = new Vector2(0.5f, 0.5f);
+            lineRect.sizeDelta = new Vector2(620f, 14f);
+            lineRect.localScale = new Vector3(0.001f, 1f, 1f);
+            Image lineImg = lineGo.GetComponent<Image>();
+            lineImg.sprite = inkSprite;
+            lineImg.type = Image.Type.Simple;
+            lineImg.color = new Color(0.10f, 0.09f, 0.08f, 0.9f);
+            lineImg.raycastTarget = false;
+            CanvasGroup lineGroup = lineGo.GetComponent<CanvasGroup>();
+            lineGroup.alpha = 0f;
+            lineGroup.blocksRaycasts = false;
+
+            // ③ 墨点：长期缓慢漂移，让画面不“死”
+            RectTransform[] drifters = new RectTransform[4];
+            float[] driftSpeeds = { 1.0f, 1.35f, 0.8f, 1.15f };
+            Vector2[] driftPos = { new Vector2(-330f, 560f), new Vector2(300f, 420f), new Vector2(-260f, 120f), new Vector2(360f, -40f) };
+            float[] driftSize = { 460f, 380f, 520f, 340f };
+            for (int i = 0; i < drifters.Length; i++)
+            {
+                GameObject blob = new GameObject("InkBlob_" + i, typeof(RectTransform), typeof(Image));
+                RectTransform br2 = (RectTransform)blob.transform;
+                br2.SetParent(mainMenuRoot.transform, false);
+                br2.anchorMin = br2.anchorMax = new Vector2(0.5f, 0.5f);
+                br2.pivot = new Vector2(0.5f, 0.5f);
+                br2.sizeDelta = new Vector2(driftSize[i], driftSize[i] * 0.62f);
+                br2.anchoredPosition = driftPos[i];
+                Image bi = blob.GetComponent<Image>();
+                bi.sprite = inkSprite;
+                bi.type = Image.Type.Simple;
+                bi.color = new Color(0.12f, 0.11f, 0.10f, 0.085f);
+                bi.raycastTarget = false;
+                br2.SetSiblingIndex(0);       // 压在最底层，只当氛围
+                drifters[i] = br2;
+            }
+
+            // ④ 剧情卡与四按钮：错峰淡入
+            CanvasGroup[] btnGroups =
+            {
+                startButton.gameObject.AddComponent<CanvasGroup>(),
+                settingsButton.gameObject.AddComponent<CanvasGroup>(),
+                achievementsButton.gameObject.AddComponent<CanvasGroup>(),
+                levelsButton.gameObject.AddComponent<CanvasGroup>(),
+            };
+            foreach (CanvasGroup g in btnGroups) g.alpha = 0f;
+
+            Xunyi.UI.InkMenuIntro intro = canvas.gameObject.AddComponent<Xunyi.UI.InkMenuIntro>();
+            // 剧情引子已移除：开场只保留宣纸化开 / 墨线晕开 / 按钮错峰 / 墨点漂移
+            intro.Configure(paperGroup, lineRect, null, null,
+                btnGroups, new[] { 0.55f, 0.67f, 0.79f, 0.91f }, drifters, driftSpeeds);
+
 
             // --- 设置面板 ---
             GameObject settingsPanel = CreatePanel(canvasRoot, "SettingsPanel", "设置", out Button settingsBack);
@@ -98,14 +176,15 @@ namespace Xunyi.EditorTools
 
             // --- 成就面板 ---
             GameObject achievementsPanel = CreatePanel(canvasRoot, "AchievementsPanel", "成就", out Button achievementsBack);
-            CreatePlate(achievementsPanel.transform, "Card", new Vector2(0f, 40f), new Vector2(900f, 280f));
+            CreatePlate(achievementsPanel.transform, "Card", new Vector2(0f, 40f), new Vector2(920f, 520f));
 
-            Text achievementsText = CreateText(achievementsPanel.transform, "Placeholder", "还没有任何成就", 52,
+            Text achievementsText = CreateText(achievementsPanel.transform, "Placeholder", "还没有任何成就", 42,
                 TextAnchor.MiddleCenter, TextColor);
+            achievementsText.lineSpacing = 1.35f;
             RectTransform achRect = achievementsText.rectTransform;
             achRect.anchorMin = achRect.anchorMax = new Vector2(0.5f, 0.5f);
             achRect.pivot = new Vector2(0.5f, 0.5f);
-            achRect.sizeDelta = new Vector2(900f, 200f);
+            achRect.sizeDelta = new Vector2(880f, 460f);
             achRect.anchoredPosition = new Vector2(0f, 40f);
 
             // --- 关卡面板 ---
@@ -114,15 +193,15 @@ namespace Xunyi.EditorTools
             RectTransform levelArea = CreateRect("LevelGrid", levelsPanel.transform);
             levelArea.anchorMin = levelArea.anchorMax = new Vector2(0.5f, 0.5f);
             levelArea.pivot = new Vector2(0.5f, 0.5f);
-            levelArea.sizeDelta = new Vector2(900f, 480f);
+            levelArea.sizeDelta = new Vector2(940f, 520f);
             levelArea.anchoredPosition = new Vector2(0f, 40f);
 
             Button[] levelButtons =
             {
-                CreateButton(levelArea, "BtnLevel1", "关卡 1", new Vector2(210f, 360f), 46, PanelPlateColor),
-                CreateButton(levelArea, "BtnLevel2", "关卡 2", new Vector2(690f, 360f), 46, PanelPlateColor),
-                CreateButton(levelArea, "BtnLevel3", "关卡 3", new Vector2(210f, 150f), 46, PanelPlateColor),
-                CreateButton(levelArea, "BtnLevel4", "关卡 4", new Vector2(690f, 150f), 46, PanelPlateColor),
+                CreateButton(levelArea, "BtnLevel1", "第一关\n西安大雁塔", new Vector2(230f, 380f), 36, PanelPlateColor),
+                CreateButton(levelArea, "BtnLevel2", "第二关\n苏州沧浪亭", new Vector2(710f, 380f), 36, PanelPlateColor),
+                CreateButton(levelArea, "BtnLevel3", "第三关\n敦煌莫高窟", new Vector2(230f, 150f), 36, PanelPlateColor),
+                CreateButton(levelArea, "BtnLevel4", "第四关\n紫禁太和殿", new Vector2(710f, 150f), 36, PanelPlateColor),
             };
 
             // --- 遮罩层（白场转场 + 亮度压暗） ---
@@ -146,6 +225,7 @@ namespace Xunyi.EditorTools
             SetRef(controller, "_mainMenuRoot", mainMenuRoot);
             SetRef(controller, "_settingsPanel", settingsPanel);
             SetRef(controller, "_achievementsPanel", achievementsPanel);
+            SetRef(controller, "_achievementsText", achievementsText);
             SetRef(controller, "_levelsPanel", levelsPanel);
             SetRef(controller, "_fader", fader);
             SetRef(controller, "_settings", settingsController);
@@ -254,10 +334,11 @@ namespace Xunyi.EditorTools
             module.AssignDefaultActions();   // 项目是 Input System only，必须用这个模块
         }
 
-        /// <summary>导入 BGM 并创建常驻 AudioManager（Play On Awake + Loop）。</summary>
+        /// <summary>导入 BGM 并创建常驻 AudioManager（BGM 循环 + 国风音效合成器）。</summary>
         private static void CreateAudioManager(AudioClip clip)
         {
-            GameObject go = new GameObject("AudioManager", typeof(AudioSource), typeof(Xunyi.Audio.AudioManager));
+            GameObject go = new GameObject("AudioManager", typeof(AudioSource),
+                typeof(Xunyi.Audio.AudioManager), typeof(Xunyi.Audio.SfxSynth));
 
             AudioSource source = go.GetComponent<AudioSource>();
             source.clip = clip;
@@ -382,6 +463,83 @@ namespace Xunyi.EditorTools
             return panel;
         }
 
+        // ------------------------------------------------------------------
+        // 程序化水墨贴图：柔边 + 笔触毛边 + 淡墨晕，取代硬边矩形
+        // ------------------------------------------------------------------
+
+        private static Sprite _inkButtonSprite;
+
+        private static Sprite InkButtonSprite()
+        {
+            if (_inkButtonSprite != null) return _inkButtonSprite;
+
+            const string path = "Assets/Art/UI/InkButton.png";
+            Sprite existing = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (existing != null) { _inkButtonSprite = existing; return existing; }
+
+            const int w = 384, h = 160;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Color[] px = new Color[w * h];
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1);
+                    float v = y / (float)(h - 1);
+
+                    // 到圆角矩形的归一化距离（<1 在内部）
+                    float nx = Mathf.Abs(u - 0.5f) * 2f;
+                    float ny = Mathf.Abs(v - 0.5f) * 2f;
+                    float r = 0.34f;
+                    float dx = Mathf.Max(0f, nx - 1f + r);
+                    float dy = Mathf.Max(0f, ny - 1f + r);
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy) / r;
+                    float sdf = Mathf.Max(nx, ny) * 0.55f + dist * 0.45f;
+
+                    // 笔触毛边：低频起伏，让边缘像毛笔舔过，而不是刀切
+                    float wobble = Mathf.Sin(u * 21.7f + 1.3f) * 0.016f
+                                 + Mathf.Sin(u * 47.3f - 0.6f) * 0.008f
+                                 + Mathf.Sin(v * 17.1f + 2.1f) * 0.012f
+                                 + Mathf.Sin((u + v) * 13.3f) * 0.010f;
+                    float edge = 1f + wobble;
+
+                    // 柔边：外沿 12% 渐隐
+                    float a = Mathf.SmoothStep(1.02f, 0.86f, sdf / edge);
+
+                    // 淡墨晕：内部靠边略深（纸吸墨），中心偏淡
+                    float rim = Mathf.SmoothStep(0.55f, 1.0f, sdf) * 0.22f;
+                    float grain = (Mathf.PerlinNoise(u * 9f, v * 9f) - 0.5f) * 0.10f;
+
+                    float shade = Mathf.Clamp01(1f - rim + grain);
+                    px[y * w + x] = new Color(shade, shade, shade, a);
+                }
+            }
+
+            tex.SetPixels(px);
+            tex.Apply();
+
+            System.IO.Directory.CreateDirectory("Assets/Art/UI");
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+
+            TextureImporter ti = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.maxTextureSize = 512;
+                ti.SaveAndReimport();
+            }
+
+            _inkButtonSprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            return _inkButtonSprite;
+        }
+
         private static Button CreateButton(Transform parent, string name, string label, Vector2 anchoredPosition,
             int fontSize, Color? plateColor = null)
         {
@@ -393,9 +551,23 @@ namespace Xunyi.EditorTools
             rect.sizeDelta = new Vector2(380f, 150f);
             rect.anchoredPosition = anchoredPosition;
 
+            // 墨影：同形状、下偏移、半透明，让按钮像压在宣纸上
+            GameObject shadowGo = new GameObject("InkShadow", typeof(RectTransform), typeof(Image));
+            RectTransform shadowRect = (RectTransform)shadowGo.transform;
+            shadowRect.SetParent(rect, false);
+            shadowRect.anchorMin = new Vector2(0f, 0f);
+            shadowRect.anchorMax = new Vector2(1f, 1f);
+            shadowRect.offsetMin = new Vector2(-6f, -18f);
+            shadowRect.offsetMax = new Vector2(6f, -6f);
+            Image shadowImg = shadowGo.GetComponent<Image>();
+            shadowImg.sprite = InkButtonSprite();
+            shadowImg.type = Image.Type.Simple;
+            shadowImg.color = new Color(0.04f, 0.03f, 0.03f, 0.42f);
+            shadowImg.raycastTarget = false;
+
             Image image = go.GetComponent<Image>();
-            image.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");  // Unity 默认 UI 材质
-            image.type = Image.Type.Sliced;
+            image.sprite = InkButtonSprite();     // 水墨柔边墨块
+            image.type = Image.Type.Simple;
             image.color = plateColor ?? PlateColor;
 
             Button button = go.GetComponent<Button>();
@@ -413,8 +585,15 @@ namespace Xunyi.EditorTools
             Stretch(text.rectTransform, 12f);
 
             Shadow shadow = text.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.7f);
             shadow.effectDistance = new Vector2(2f, -2f);
+            Outline tOutline = text.gameObject.AddComponent<Outline>();
+            tOutline.effectColor = new Color(0.72f, 0.52f, 0.20f, 0.9f);
+            tOutline.effectDistance = new Vector2(2f, -2f);
+
+            Outline buttonOutline = go.AddComponent<Outline>();
+            buttonOutline.effectColor = new Color(0.82f, 0.64f, 0.30f, 0.9f);
+            buttonOutline.effectDistance = new Vector2(2f, -2f);
 
             return button;
         }
@@ -431,8 +610,8 @@ namespace Xunyi.EditorTools
             rect.anchoredPosition = center;
 
             Image image = go.GetComponent<Image>();
-            image.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
-            image.type = Image.Type.Sliced;
+            image.sprite = InkButtonSprite();
+            image.type = Image.Type.Simple;
             image.color = CardColor;
             image.raycastTarget = false;
 
@@ -538,7 +717,7 @@ namespace Xunyi.EditorTools
             Text text = go.GetComponent<Text>();
             text.font = GetDefaultFont();
             text.text = content;
-            text.fontSize = fontSize;
+            text.fontSize = Mathf.RoundToInt(fontSize * 1.25f);
             text.alignment = anchor;
             text.color = color;
             text.raycastTarget = false;
@@ -552,7 +731,7 @@ namespace Xunyi.EditorTools
         {
             // WebGL 里没有系统字体可回退，内置 LegacyRuntime.ttf 不含中文字形，
             // 所以必须用工程内置的中文字体（Noto Sans SC 子集）。
-            Font cjk = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/XunyiCJK.otf");
+            Font cjk = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/XunyiXing.otf");
             if (cjk != null) return cjk;
 
             Debug.LogWarning("[MainMenuBuilder] 未找到 Assets/Fonts/XunyiCJK.otf，回退到内置字体（中文会丢失）");

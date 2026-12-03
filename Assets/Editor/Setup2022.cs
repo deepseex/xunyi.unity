@@ -44,6 +44,16 @@ namespace Xunyi.EditorTools
 
             GraphicsSettings.renderPipelineAsset = rp;
 
+            // 抗锯齿：MSAA 4x（水墨勾线与飞檐轮廓在手机上更干净）
+            SerializedObject rpSo = new SerializedObject(rp);
+            SerializedProperty msaa = rpSo.FindProperty("m_MSAA_Sample");
+            if (msaa != null && msaa.intValue < 4)
+            {
+                msaa.intValue = 4;
+                rpSo.ApplyModifiedPropertiesWithoutUndo();
+                Debug.Log("[Setup2022] URP 抗锯齿已设为 MSAA 4x");
+            }
+
             int original = QualitySettings.GetQualityLevel();
             for (int i = 0; i < QualitySettings.names.Length; i++)
             {
@@ -67,6 +77,9 @@ namespace Xunyi.EditorTools
             {
                 "Assets/Scenes/SampleScene.unity",
                 "Assets/Scenes/Level1.unity",
+                "Assets/Scenes/Level2.unity",
+                "Assets/Scenes/Level3.unity",
+                "Assets/Scenes/Level4.unity",
             };
 
             var list = new System.Collections.Generic.List<EditorBuildSettingsScene>();

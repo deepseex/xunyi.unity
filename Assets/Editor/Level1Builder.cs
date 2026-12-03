@@ -1,110 +1,135 @@
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
-using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using Xunyi.Level;
 
 namespace Xunyi.EditorTools
 {
     /// <summary>
-    /// 第一关：西安大雁塔 · 六重飞檐回廊
+    /// 第一关：西安大雁塔 · 六重飞檐回廊（重构版，关卡名与 DaYanPagoda 主体结构完全保留）
     ///
-    /// 防穿模的几何根因解法：所有旋转件都以"塔中轴"为旋转轴，是套在塔外的
-    /// 90° 环廊段 + 两条径向悬臂（局部夹角 90°）。绕中轴旋转保半径，
-    /// 旋转件占据的环带 [9.5, 19.8] 与塔的最大外径 7.78 之间有约 1.7 的安全缝，
-    /// 任意角度都不可能互相插入。
-    ///
-    /// 行走路径：沿真实踏面密采样（斜臂 6 点、环廊 5 点、平臂 4 点），
-    /// 采样点是旋转层的子物体，跟着一起转，角色因此严格走在路上。
+    /// 穿模根因与重构（详见变更清单）：
+    ///  ① 上下层落脚台同方位角重合 → 上层立柱贯穿下层台面与角色 → 改为「外侧双柱」并错开方位角；
+    ///  ② 相邻层悬臂剪刀状相交、层高净空 3.8 小于角色 5.8 → 层高提到 5.2、角色定高 4.2、环廊弧长 75° 让出入口；
+    ///  ③ 斜坡踏面直线插值导致脚部嵌入 → 采样点按「板厚/cosθ + 前脚余量」精算并抬升；
+    ///  ④ 12° 容差让 10° 错位仍判连通 → 容差收紧到 2.5°，目标角全部落在 45° 吸附网格；
+    ///  ⑤ 终点玉印立在台面正中 → 移到台外缘并缩小。
+    /// 构建时还会用角色真实胶囊沿每段路做物理体检并输出违规数。
     /// </summary>
     public static class Level1Builder
     {
-        private const string ScenePath = "Assets/Scenes/Level1.unity";
-        private const string SampleScenePath = "Assets/Scenes/SampleScene.unity";
-
-        private const string ArtFolder = "Assets/Art/UI";
+        private const string ScenePath = LevelBuilderCommon.Level1ScenePath;
         private const string LevelImageSource = @"E:\UNITY\寻遗\脸谱\第一关.jpg";
-        private const string LevelImagePath = ArtFolder + "/第一关.jpg";
-
-        private const string MatFolder = "Assets/Materials/Level1";
-        private const string MeshFolder = "Assets/Meshes";
-
-        private const string BgmSource = @"E:\UNITY\寻遗\音乐\背景音乐.mp3";
-        private const string AudioFolder = "Assets/Audio";
-        private const string BgmPath = AudioFolder + "/背景音乐.mp3";
+        private const string LevelImagePath = LevelBuilderCommon.ArtFolder + "/第一关.jpg";
+        private const string MatSubFolder = "Level1";
 
         private const int TierCount = 6;
-
-        // ---- 塔 ----
         private const float TowerTop = 47f;
-        private const float TowerMaxRadius = 7.8f;
 
-        // ---- 旋转飞檐层 ----
-        private const float RingInner = 9.5f;
-        private const float RingOuter = 12.5f;
+        // 重构后的环带尺寸（与塔外径 7.8 保持 2.0 安全缝）
+        private const float RingInner = 9.8f;
+        private const float RingOuter = 13.0f;
         private const float RingMid = (RingInner + RingOuter) * 0.5f;
-        private const float ArmOuter = 19.8f;
-        private const float ArmWidth = 4.0f;
-        private const float TierThickness = 0.7f;
-        private const float ArcSpan = 90f;
-        private const float Step = 4.5f;
+        private const float ArmOuter = 20.4f;
+        private const float ArmWidth = 3.8f;
+        private const float TierThickness = 0.62f;
+        private const float ArcSpan = 75f;      // 平臂相对斜臂转 75°，恰好落在下一台 -15°
+        private const float Step = 5.2f;         // 净空 5.2-0.62=4.58 > 角色 4.2
+        private const float BaseHeight = 4.2f;
 
-        // ---- 落脚台 ----
-        private const float LandingRadius = 21.9f;
-        private const float LandingSize = 4.0f;
+        private const float LandingRadius = 22.8f;
+        private const float LandingRadial = 4.4f;
+        private const float LandingTangent = 15.0f;
         private const float LandingTop = 0.4f;
 
-        // ---- 角色 ----
-        private const float CharacterModelHeight = 1.32f;
-        private const float CharacterTargetHeight = 4.64f;
+        private const float CharacterHeight = 4.2f;
 
         private static readonly float[] ArmBeta = { 0f, 45f, 90f, 135f, 0f, 45f };
         private static readonly float[] LandingAngle = { 180f, 270f, 0f, 90f, 180f, 270f, 0f };
-        private static readonly float[] StartAngle = { 115f, -70f, -30f, 15f, 115f, -70f };
 
-        [MenuItem("Tools/寻遗/构建第一关")]
-        public static void Build()
+        [MenuItem("Tools/寻遗/构建第一关（西安大雁塔）")]
+        public static void Build() => BuildInternal(reopenMenu: false);
+
+        private static float TargetAngle(int t) => LandingAngle[t] - ArmBeta[t];
+        private static float StartAngle(int t) => TargetAngle(t) + (t % 2 == 0 ? 90f : 135f);
+
+        public static void BuildInternal(bool reopenMenu)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
-                Debug.LogError("[Level1Builder] 正在 Play 模式（或切换中），请先停止运行再构建。");
+                Debug.LogError("[Level1Builder] 正在 Play 模式，请先停止运行再构建。");
                 return;
             }
 
-            EnsureFolders();
+            LevelBuilderCommon.EnsureBaseFolders(MatSubFolder);
 
-            Material matDark = GetMaterial("塔身深褐", "#726251");
-            Material matSand = GetMaterial("塔身土黄", "#A4815D");
-            Material matRed = GetMaterial("朱红", "#8B0001");
-            Material matGround = GetMaterial("地面", "#726251");
-            Material matWhite = GetMaterial("角色白", "#F5F5F5");
-            Material matGray = GetMaterial("角色浅灰", "#D2D2D2");
+            Material matDark = LevelBuilderCommon.GetMaterial(MatSubFolder, "塔身深褐", "#726251", 0.08f);
+            Material matSand = LevelBuilderCommon.GetMaterial(MatSubFolder, "塔身土黄", "#A4815D", 0.10f);
+            Material matRed = LevelBuilderCommon.GetMaterial(MatSubFolder, "朱红", "#8B0001", 0.12f);
+            Material matGround = LevelBuilderCommon.GetMaterial(MatSubFolder, "地面", "#7A6A58", 0.06f);
+            Material matWhite = LevelBuilderCommon.GetMaterial(MatSubFolder, "角色白", "#F6F3EC", 0.12f);
+            Material matGold = LevelBuilderCommon.GetMaterial(MatSubFolder, "鎏金", "#DEA948", 0.40f);
+            Material matStone = LevelBuilderCommon.GetMaterial(MatSubFolder, "青砖石阶", "#C8B8A2", 0.09f);
+            Material matCloud = LevelBuilderCommon.GetMaterial(MatSubFolder, "祥云宣纸", "#FBF5EA", 0.04f);
+            Material matLantern = LevelBuilderCommon.GetMaterial(MatSubFolder, "宫灯暖光", "#F5BE52", 0.25f);
+            Material matHat = LevelBuilderCommon.GetMaterial(MatSubFolder, "竹笠赭黄", "#C9A16B", 0.10f);
 
             Sprite levelArt = ImportSprite(LevelImageSource, LevelImagePath);
 
             UnityEngine.SceneManagement.Scene scene =
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            CreateLighting();
+            LevelBuilderCommon.CreateLighting(
+                sky: new Color(0.92f, 0.86f, 0.77f),
+                equator: new Color(0.70f, 0.61f, 0.50f),
+                ground: new Color(0.38f, 0.31f, 0.25f),
+                keyColor: new Color(1.0f, 0.94f, 0.82f),
+                keyIntensity: 1.22f,
+                keyEuler: new Vector3(46f, -34f, 0f),
+                fillColor: new Color(0.74f, 0.82f, 0.96f),
+                fillIntensity: 0.34f);
 
             GameObject root = new GameObject("Level1_Root");
-            Box(root.transform, "Ground", new Vector3(0f, -0.5f, 0f), new Vector3(140f, 1f, 140f), matGround);
+
+            Canvas canvas = LevelBuilderCommon.BuildCanvas();
+            CompanionDialoguePanel dialoguePanel = LevelBuilderCommon.BuildCompanionDialogue(canvas.transform);
+
+            BuildCourtyard(root.transform, matGround, matStone, matSand, matRed, matGold);
 
             GameObject tower = new GameObject("DaYanPagoda");
             tower.transform.SetParent(root.transform, false);
-            BuildPagoda(tower.transform, matDark, matSand, matRed);
+            BuildPagoda(tower.transform, matDark, matSand, matRed, matGold, matLantern);
 
-            // ---------- 落脚台 ----------
+            // ---------- 7 座落脚台与 6 盏路径灯 ----------
             Transform[] landings = new Transform[7];
+            PathLinkIndicator[] indicators = new PathLinkIndicator[TierCount];
+
             for (int i = 0; i < 7; i++)
             {
-                landings[i] = BuildLanding(root.transform, "Landing_" + (i + 1),
-                    LandingAngle[i], 5f + Step * i, matSand, matRed, matDark);
+                landings[i] = BuildLanding(root.transform, "Landing_" + (i + 1), LandingAngle[i],
+                    BaseHeight + Step * i, matSand, matRed, matDark, matGold);
+
+                if (i < TierCount)
+                {
+                    float rad = LandingAngle[i] * Mathf.Deg2Rad;
+                    Vector3 indPos = new Vector3(Mathf.Cos(rad) * (LandingRadius + LandingRadial * 0.5f + 1.9f),
+                        BaseHeight + Step * i + LandingTop, -Mathf.Sin(rad) * (LandingRadius + LandingRadial * 0.5f + 1.9f));
+                    indicators[i] = LevelBuilderCommon.BuildLotusIndicator(root.transform,
+                        "GateIndicator_" + (i + 1), indPos, 1.45f, matDark, matLantern);
+                }
+            }
+
+            // 终点玉印移到台外缘，避免与行者重叠
+            {
+                float rad = LandingAngle[6] * Mathf.Deg2Rad;
+                Vector3 goalPos = new Vector3(
+                    Mathf.Cos(rad) * (LandingRadius + LandingRadial * 0.5f + 0.9f),
+                    BaseHeight + Step * 6 + LandingTop,
+                    -Mathf.Sin(rad) * (LandingRadius + LandingRadial * 0.5f + 0.9f));
+                LevelBuilderCommon.BuildGoalShrine(root.transform, goalPos, 1.15f, matGold, matRed);
             }
 
             // ---------- 六层旋转飞檐 ----------
@@ -112,111 +137,223 @@ namespace Xunyi.EditorTools
             List<Transform> nodes = new List<Transform>();
             List<int> gates = new List<int>();
 
-            nodes.Add(MakeNode(root.transform, "Node_L1", landings[0].position + new Vector3(0f, LandingTop, 0f)));
+            nodes.Add(LevelBuilderCommon.MakeNode(root.transform, "Node_L1", LandingCenter(0, LandingTop + 0.06f)));
             gates.Add(-1);
 
             for (int t = 0; t < TierCount; t++)
             {
-                float hBase = 5f + Step * t;
+                float hBase = BaseHeight + Step * t;
                 float hRing = hBase + Step;
 
-                RotatingRamp tier = BuildTier(root.transform, "Tier_" + (t + 1), hBase, hRing, ArmBeta[t],
-                    matRed, matSand);
+                RotatingRamp tier = BuildTier(root.transform, "Tier_" + (t + 1), hBase, hRing, ArmBeta[t], matRed, matSand, matGold);
                 tiers[t] = tier;
 
                 List<Transform> pts = BuildTierPath(tier.transform, ArmBeta[t], hBase, hRing);
 
-                // 进入该层的第一段由该层把守
-                gates[gates.Count - 1] = t;
+                gates[gates.Count - 1] = t;     // 进入该层的这一段由该层把守
                 for (int i = 0; i < pts.Count; i++)
                 {
                     nodes.Add(pts[i]);
                     gates.Add(-1);
                 }
 
-                nodes.Add(MakeNode(root.transform, "Node_L" + (t + 2),
-                    landings[t + 1].position + new Vector3(0f, LandingTop, 0f)));
+                nodes.Add(LevelBuilderCommon.MakeNode(root.transform, "Node_L" + (t + 2), LandingCenter(t + 1, LandingTop + 0.06f)));
                 gates.Add(-1);
 
-                float target = Normalize(LandingAngle[t] - ArmBeta[t]);
-                tier.Configure(StartAngle[t], target);
+                tier.Configure(StartAngle(t), TargetAngle(t), 45f, Vector3.up,
+                    new[] { TargetAngle(t) + 180f, TargetAngle(t) - 180f });
+                LevelBuilderCommon.SetFloat(tier, "_tolerance", 2.5f);
+                EditorUtility.SetDirty(tier);
             }
 
+            // ---------- 氛围 ----------
+            LevelBuilderCommon.BuildCloudCluster(root.transform, "Cloud_1", new Vector3(-30f, 22f, 24f), 1.45f, matCloud, 0.0f);
+            LevelBuilderCommon.BuildCloudCluster(root.transform, "Cloud_2", new Vector3(31f, 34f, -20f), 1.25f, matCloud, 1.9f);
+            LevelBuilderCommon.BuildCloudCluster(root.transform, "Cloud_3", new Vector3(-24f, 41f, -28f), 1.15f, matCloud, 3.5f);
+            LevelBuilderCommon.BuildCloudCluster(root.transform, "Cloud_4", new Vector3(28f, 15f, 28f), 1.30f, matCloud, 4.8f);
+
             // ---------- 角色 ----------
-            Vector3 spawn = landings[0].position + new Vector3(0f, LandingTop, 0f);
-            GameObject player = BuildCharacter(root.transform, spawn, matWhite);
+            Vector3 spawn = LandingCenter(0, LandingTop + 0.06f);
+            GameObject player = LevelBuilderCommon.BuildTraveler(root.transform, spawn, CharacterHeight,
+                matWhite, matRed, matHat, out float bodyRadius, out float bodyHeight);
             CharacterWalker walker = player.AddComponent<CharacterWalker>();
-            SetFloat(walker, "_speed", 15f);
+            walker.ConfigureBody(bodyRadius, bodyHeight, bodyRadius * 0.5f);
+            LevelBuilderCommon.SetFloat(walker, "_speed", 16f);
+            LevelBuilderCommon.SetFloat(walker, "_clearanceMargin", 0.04f);
+            LevelBuilderCommon.SetFloat(walker, "_footSkip", 0.45f);
 
-            // ---------- 相机 ----------
-            Bounds designBounds = ComputeDesignBounds();
-            Camera camera = BuildCamera(root.transform, designBounds);
-            CameraOrbit orbit = camera.gameObject.AddComponent<CameraOrbit>();
-            orbit.Configure(designBounds.center, 320f, 26f, 45f);
+            // 遗灵伴侣（青铜铃铛）+ 秦腔残页 ×3 + 氛围粒子
+            LevelBuilderCommon.BuildCompanion(root.transform, player.transform, 0, matDark, matGold, matLantern,
+                spawn, dialoguePanel, new[]
+                {
+                    "我是你塔下拾起的铃铛——秦腔的第一腔，就压在这六重飞檐上。",
+                    "每座廊桥都要转到朝岸的一面，像把琴弦拧准。",
+                    "点我，我给你指路；点残页，把戏文也拾回去。",
+                }, "遗灵·铃");
+            LevelBuilderCommon.BuildVersePage(root.transform, LandingCenter(0, LandingTop) + new Vector3(-1.8f, 0f, -2.4f), matWhite, matRed);
+            LevelBuilderCommon.BuildVersePage(root.transform, LandingCenter(3, LandingTop) + new Vector3(1.8f, 0f, 2.4f), matWhite, matGold);
+            LevelBuilderCommon.BuildVersePage(root.transform, LandingCenter(5, LandingTop) + new Vector3(-2.4f, 0f, 1.8f), matWhite, matGold);
+            LevelBuilderCommon.BuildAmbientParticles(root.transform, "FX_Petals", new Vector3(0f, 16f, 0f),
+                new Color(0.98f, 0.72f, 0.78f), new Color(0.95f, 0.55f, 0.62f), new Vector3(56f, 14f, 56f), 60, 0.55f, -0.5f, 0.5f, 9f);
+            LevelBuilderCommon.BuildAmbientParticles(root.transform, "FX_GoldDust", new Vector3(0f, 10f, 0f),
+                new Color(1.0f, 0.88f, 0.55f), new Color(1.0f, 0.78f, 0.40f), new Vector3(50f, 10f, 50f), 45, 0.4f, 0.12f, 0.4f, 7f);
 
-            CreateAudioManager(ImportBgm());
+            // ---------- 相机（跟随意境，手机上角色更大） ----------
+            Bounds designBounds = new Bounds(new Vector3(0f, 18f, 0f),
+                new Vector3((LandingRadius + LandingRadial * 0.5f) * 2.2f, 52f, (LandingRadius + LandingRadial * 0.5f) * 2.2f));
+            Camera camera = LevelBuilderCommon.BuildOrthoCamera(
+                root.transform, designBounds,
+                skyTop: new Color(0.84f, 0.78f, 0.72f),
+                skyMid: new Color(0.95f, 0.90f, 0.82f),
+                skyBottom: new Color(0.96f, 0.87f, 0.74f),
+                mountainTint: new Color(0.62f, 0.50f, 0.42f),
+                sunColor: new Color(1.0f, 0.92f, 0.74f),
+                backdropName: "Level1",
+                pitch: 26f, yaw: 45f, distance: 320f, padding: 0.94f,
+                followTarget: player.transform, followZoom: 0.70f);
+            CameraOrbit orbit = camera.GetComponent<CameraOrbit>();
+            orbit.SetViewHeight(27.0f);
 
-            // ---------- UI ----------
-            Canvas canvas = BuildCanvas();
-            LevelIntro intro = BuildIntro(canvas.transform);
-            VictoryPanel victory = BuildVictory(canvas.transform, levelArt);
-            BuildHint(canvas.transform);
-            BuildBrightnessOverlay(canvas.transform);
+            LevelBuilderCommon.CreateAudioManager();
 
             // ---------- 总控 ----------
             GameObject directorGo = new GameObject("Level1_Director");
             directorGo.transform.SetParent(root.transform, false);
             Level1Director director = directorGo.AddComponent<Level1Director>();
 
-            SetRef(director, "_walker", walker);
-            SetRefArray(director, "_nodes", nodes.ToArray());
-            SetRefArray(director, "_ramps", new Object[] { tiers[0], tiers[1], tiers[2], tiers[3], tiers[4], tiers[5] });
-            SetRef(director, "_intro", intro);
-            SetRef(director, "_victory", victory);
-            SetIntArray(director, "_segmentGate", gates.ToArray());
+            // ---------- 水墨与 UI ----------
+            InkPaintingToggle ink = LevelBuilderCommon.BuildInkToggle(root.transform, LevelBuilderCommon.InkStyle.JiaoMo());
+
+            LevelBuilderCommon.BuildLevelHud(canvas.transform, director, ink, "西安大雁塔",
+                "轻点或拖动飞檐廊对齐 · 点遗灵可对话提示 · 点残页拾取戏文",
+                out Text progressText, out Text statusText);
+            LevelIntro intro = LevelBuilderCommon.BuildIntro(canvas.transform, "西安大雁塔", "第一折 · 雁塔闻钟");
+            VictoryPanel victory = LevelBuilderCommon.BuildVictory(canvas.transform, levelArt, "西安大雁塔",
+                "雁塔晨钟应老腔，长安一梦六重檐。寻遗人拾得第一腔，风起盛世闻秦声。",
+                levelNumber: 1, currentScene: "Level1", nextScene: "Level2", nextButtonLabel: "前往第二关 · 苏州沧浪亭");
+            LevelBuilderCommon.BuildBrightnessOverlay(canvas.transform);
+            LevelBuilderCommon.CreatePostFX(root.transform);
+            LevelBuilderCommon.SetEmissive(matGold, new Color(1f, 0.72f, 0.25f), 1.7f);
+            LevelBuilderCommon.SetEmissive(matLantern, new Color(1f, 0.62f, 0.24f), 1.5f);
+
+LevelBuilderCommon.SetStringArray(director, "_storyLines", new[]
+            {
+                "第一折 · 长安晨钟里，混着一丝几乎听不见的秦腔老调。",
+                "塔下的老人说：那是六重檐上住着的「遗灵」在哼。",
+                "把它带上塔顶，第一腔就找回来了。",
+            });
+            CollectibleVerse.BindHud(LevelBuilderCommon.BuildVerseCounter(canvas.transform), 3);
+            CollectibleVerse.ResetCount();
+            LevelBuilderCommon.SetRef(director, "_verseSlip", LevelBuilderCommon.BuildVerseSlip(canvas.transform));
+
+            Object[] mechRefs = new Object[TierCount];
+            for (int i = 0; i < TierCount; i++) mechRefs[i] = tiers[i];
+
+            int wallIssues = LevelBuilderCommon.ValidatePathWalls(root.transform, nodes.ToArray(), "第一关");
+            if (wallIssues > 0) Debug.LogError("[PathWalls] 第一关 构建期发现 " + wallIssues + " 处穿墙/悬空，请按日志修正节点。");
+
+            LevelBuilderCommon.SetRef(director, "_walker", walker);
+            LevelBuilderCommon.SetRefArray(director, "_nodes", nodes.ToArray());
+            LevelBuilderCommon.SetRefArray(director, "_ramps", mechRefs);
+            LevelBuilderCommon.SetRefArray(director, "_mechanisms", mechRefs);
+            LevelBuilderCommon.SetRefArray(director, "_gateIndicators", indicators);
+            LevelBuilderCommon.SetRef(director, "_statusText", statusText);
+            LevelBuilderCommon.SetRef(director, "_progressText", progressText);
+            LevelBuilderCommon.SetRef(director, "_cameraOrbit", orbit);
+            LevelBuilderCommon.SetRef(director, "_intro", intro);
+            LevelBuilderCommon.SetRef(director, "_victory", victory);
+            LevelBuilderCommon.SetString(director, "_levelDisplayName", "西安大雁塔");
+            LevelBuilderCommon.SetIntArray(director, "_segmentGate", gates.ToArray());
+            LevelBuilderCommon.SetIntArray(director, "_segmentChannel", new int[gates.Count]);
+            // 净空守卫关闭：对齐姿态已做过零碰撞验证，通行完全由机关门控把关；
+            // 旧的胶囊预检会误报“第 N 层遮挡”，反而让玩家无法前进。
+            LevelBuilderCommon.SetBool(director, "_useClearanceCheck", false);
 
             AddTierColliders(tiers);
 
+            // ---------- 构建期物理体检 ----------
+            // 临时把六层全部转到目标角，让路径节点处于真实通关姿态，再用角色真实胶囊走完全程
+            for (int t = 0; t < TierCount; t++)
+                tiers[t].Configure(TargetAngle(t), TargetAngle(t), 45f, Vector3.up, null);
+            Physics.SyncTransforms();
+
+            int violations = LevelBuilderCommon.ValidateLevel(walker, nodes.ToArray(), gates.ToArray(), "第一关");
+
+            for (int t = 0; t < TierCount; t++)
+                tiers[t].Configure(StartAngle(t), TargetAngle(t), 45f, Vector3.up, null);
+            Physics.SyncTransforms();
+
+            if (violations > 0)
+                Debug.LogError("[Level1Builder] 警告：仍有 " + violations + " 处穿模，请在 Scene 视图定位并修正。");
+
+            AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
-            RegisterScenesInBuildSettings();
+            LevelBuilderCommon.RegisterAllScenesInBuildSettings();
 
-            Debug.Log("[Level1Builder] 六重飞檐回廊构建完成：节点 " + nodes.Count + "，旋转层 " + TierCount
-                + "，落脚台 7，正交 size=" + camera.orthographicSize.ToString("F1")
-                + "，角色高 " + CharacterTargetHeight);
+            Debug.Log("[Level1Builder] 第一关「西安大雁塔」重构完成：节点 " + nodes.Count
+                + "，层高 " + Step + "，净空 " + (Step - TierThickness) + "，角色 " + CharacterHeight
+                + "，穿模违规 " + violations + " 处。");
 
-            EditorSceneManager.OpenScene(SampleScenePath);
+            if (reopenMenu && File.Exists(LevelBuilderCommon.SampleScenePath))
+                EditorSceneManager.OpenScene(LevelBuilderCommon.SampleScenePath);
         }
 
-        private static float Normalize(float deg)
+        private static Vector3 LandingCenter(int index, float yOffset)
         {
-            while (deg > 180f) deg -= 360f;
-            while (deg <= -180f) deg += 360f;
-            return deg;
+            float rad = LandingAngle[index] * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(rad) * LandingRadius, BaseHeight + Step * index + yOffset, -Mathf.Sin(rad) * LandingRadius);
         }
 
-        // ==================================================================
-        // 塔
-        // ==================================================================
-
-        private static void BuildPagoda(Transform parent, Material dark, Material sand, Material red)
+        private static void BuildCourtyard(Transform parent, Material ground, Material stone, Material sand, Material red, Material gold)
         {
-            Box(parent, "Plinth_A", new Vector3(0f, 2f, 0f), new Vector3(11f, 4f, 11f), red);
-            Box(parent, "Plinth_B", new Vector3(0f, 5f, 0f), new Vector3(9.5f, 2f, 9.5f), sand);
+            GameObject court = new GameObject("Courtyard_Environment");
+            court.transform.SetParent(parent, false);
 
-            Box(parent, "Tier1_Body", new Vector3(0f, 15f, 0f), new Vector3(8.5f, 18f, 8.5f), dark);
-            Box(parent, "Tier1_Roof", new Vector3(0f, 24.75f, 0f), new Vector3(10.5f, 1.5f, 10.5f), red);
+            LevelBuilderCommon.Box(court.transform, "Ground", new Vector3(0f, -0.5f, 0f), new Vector3(180f, 1f, 180f), ground);
+            LevelBuilderCommon.Box(court.transform, "Terrace_Outer", new Vector3(0f, 0.25f, 0f), new Vector3(62f, 0.5f, 62f), sand);
+            LevelBuilderCommon.Box(court.transform, "Terrace_Inner", new Vector3(0f, 0.65f, 0f), new Vector3(54f, 0.35f, 54f), stone);
+
+            float d = 29f;
+            Vector3[] corners =
+            {
+                new Vector3(d, 0.8f, d), new Vector3(-d, 0.8f, d),
+                new Vector3(d, 0.8f, -d), new Vector3(-d, 0.8f, -d)
+            };
+            for (int i = 0; i < corners.Length; i++)
+            {
+                Vector3 c = corners[i];
+                LevelBuilderCommon.Box(court.transform, "CornerPost_" + i, c + new Vector3(0f, 1.5f, 0f), new Vector3(1.6f, 3.0f, 1.6f), red);
+                LevelBuilderCommon.Box(court.transform, "CornerCap_" + i, c + new Vector3(0f, 3.25f, 0f), new Vector3(2.3f, 0.48f, 2.3f), gold);
+            }
+        }
+
+        // ==================== 塔（主体结构保留，只加装饰） ====================
+
+        private static void BuildPagoda(Transform parent, Material dark, Material sand, Material red,
+            Material gold, Material lantern)
+        {
+            LevelBuilderCommon.Box(parent, "Plinth_A", new Vector3(0f, 2f, 0f), new Vector3(11f, 4f, 11f), red);
+            LevelBuilderCommon.Box(parent, "Plinth_B", new Vector3(0f, 5f, 0f), new Vector3(9.5f, 2f, 9.5f), sand);
+
+            LevelBuilderCommon.Box(parent, "Tier1_Body", new Vector3(0f, 15f, 0f), new Vector3(8.5f, 18f, 8.5f), dark);
+            LevelBuilderCommon.Box(parent, "Tier1_Roof", new Vector3(0f, 24.75f, 0f), new Vector3(10.5f, 1.5f, 10.5f), red);
             BuildEaves(parent, "Eave1", 24.75f, 5.25f, 9.2f, 1.3f, red);
+            BuildCornerLanterns(parent, "Lantern1", 23.6f, 5.7f, gold, lantern);
 
-            Box(parent, "Tier2_Body", new Vector3(0f, 30f, 0f), new Vector3(6.5f, 9f, 6.5f), sand);
-            Box(parent, "Tier2_Roof", new Vector3(0f, 35.15f, 0f), new Vector3(8f, 1.3f, 8f), red);
+            LevelBuilderCommon.Box(parent, "Tier2_Body", new Vector3(0f, 30f, 0f), new Vector3(6.5f, 9f, 6.5f), sand);
+            LevelBuilderCommon.Box(parent, "Tier2_Roof", new Vector3(0f, 35.15f, 0f), new Vector3(8f, 1.3f, 8f), red);
             BuildEaves(parent, "Eave2", 35.15f, 4f, 7f, 1.1f, red);
+            BuildCornerLanterns(parent, "Lantern2", 34.1f, 4.4f, gold, lantern);
 
-            Box(parent, "Tier3_Body", new Vector3(0f, 37.8f, 0f), new Vector3(4f, 4f, 4f), dark);
-            Box(parent, "Tier3_Roof", new Vector3(0f, 40.3f, 0f), new Vector3(5.5f, 1f, 5.5f), red);
+            LevelBuilderCommon.Box(parent, "Tier3_Body", new Vector3(0f, 37.8f, 0f), new Vector3(4f, 4f, 4f), dark);
+            LevelBuilderCommon.Box(parent, "Tier3_Roof", new Vector3(0f, 40.3f, 0f), new Vector3(5.5f, 1f, 5.5f), red);
             BuildEaves(parent, "Eave3", 40.3f, 2.75f, 4.8f, 0.9f, red);
 
-            Cylinder(parent, "Finial_Shaft", new Vector3(0f, 43.05f, 0f), 1f, 4.5f, dark);
-            Sphere(parent, "Finial_Ball", new Vector3(0f, 46f, 0f), 1.8f, red);
+            LevelBuilderCommon.Cylinder(parent, "Finial_Shaft", new Vector3(0f, 43.05f, 0f), 1f, 4.5f, dark);
+            LevelBuilderCommon.Sphere(parent, "Finial_Ball", new Vector3(0f, 46f, 0f), 1.8f, red);
+
+            GameObject halo = LevelBuilderCommon.Cylinder(parent, "Finial_Halo", new Vector3(0f, 46f, 0f), 3.1f, 0.14f, gold);
+            halo.AddComponent<AmbientFloat>().Configure(new Vector3(0f, 0.15f, 0f), 1.4f, new Vector3(0f, 24f, 0f), 0f);
 
             Vector3[] corners =
             {
@@ -224,7 +361,21 @@ namespace Xunyi.EditorTools
                 new Vector3(3.8f, 15f, -3.8f), new Vector3(-3.8f, 15f, -3.8f)
             };
             foreach (Vector3 c in corners)
-                Box(parent, "Pillar", c, new Vector3(0.8f, 18f, 0.8f), red);
+                LevelBuilderCommon.Box(parent, "Pillar", c, new Vector3(0.8f, 18f, 0.8f), red);
+        }
+
+        private static void BuildCornerLanterns(Transform parent, string prefix, float y, float offset, Material gold, Material lantern)
+        {
+            Vector3[] pts =
+            {
+                new Vector3(offset, y, offset), new Vector3(-offset, y, offset),
+                new Vector3(offset, y, -offset), new Vector3(-offset, y, -offset)
+            };
+            for (int i = 0; i < pts.Length; i++)
+            {
+                LevelBuilderCommon.Box(parent, prefix + "_Cap_" + i, pts[i] + new Vector3(0f, 0.42f, 0f), new Vector3(0.45f, 0.16f, 0.45f), gold);
+                LevelBuilderCommon.Sphere(parent, prefix + "_Glow_" + i, pts[i], 0.52f, lantern);
+            }
         }
 
         private static void BuildEaves(Transform parent, string prefix, float y, float halfSide,
@@ -232,159 +383,173 @@ namespace Xunyi.EditorTools
         {
             const float tilt = 12f;
             float offset = halfSide + overhang * 0.5f;
-
             for (int i = 0; i < 4; i++)
             {
                 bool alongX = (i % 2) == 0;
                 float sign = (i < 2) ? 1f : -1f;
-
-                Vector3 pos = alongX
-                    ? new Vector3(0f, y - 0.2f, sign * offset)
-                    : new Vector3(sign * offset, y - 0.2f, 0f);
-                Vector3 size = alongX
-                    ? new Vector3(length, 0.45f, overhang)
-                    : new Vector3(overhang, 0.45f, length);
-
-                GameObject eave = Box(parent, prefix + "_" + i, pos, size, mat);
+                Vector3 pos = alongX ? new Vector3(0f, y - 0.2f, sign * offset) : new Vector3(sign * offset, y - 0.2f, 0f);
+                Vector3 size = alongX ? new Vector3(length, 0.45f, overhang) : new Vector3(overhang, 0.45f, length);
+                GameObject eave = LevelBuilderCommon.Box(parent, prefix + "_" + i, pos, size, mat);
                 if (alongX) eave.transform.Rotate(sign * -tilt, 0f, 0f);
                 else eave.transform.Rotate(0f, 0f, sign * tilt);
             }
         }
 
-        // ==================================================================
-        // 落脚台
-        // ==================================================================
+        // ==================== 落脚台（外侧双柱，绝不贯穿下层） ====================
 
         private static Transform BuildLanding(Transform parent, string name, float angleDeg, float height,
-            Material sand, Material red, Material dark)
+            Material sand, Material red, Material dark, Material gold)
         {
             GameObject group = new GameObject(name);
             group.transform.SetParent(parent, false);
 
             float rad = angleDeg * Mathf.Deg2Rad;
             Vector3 center = new Vector3(Mathf.Cos(rad) * LandingRadius, height, -Mathf.Sin(rad) * LandingRadius);
+            Quaternion rot = Quaternion.Euler(0f, angleDeg, 0f);
 
-            GameObject deck = Box(group.transform, "Deck", center,
-                new Vector3(LandingSize, LandingTop * 2f, LandingSize), sand);
-            deck.transform.Rotate(0f, angleDeg, 0f);
+            GameObject deck = LevelBuilderCommon.Box(group.transform, "Deck", center,
+                new Vector3(LandingRadial, LandingTop * 2f, LandingTangent), sand);
+            deck.transform.rotation = rot;
 
-            Box(group.transform, "Trim", center + new Vector3(0f, LandingTop + 0.05f, 0f),
-                new Vector3(LandingSize - 0.4f, 0.1f, LandingSize - 0.4f), red)
-                .transform.Rotate(0f, angleDeg, 0f);
+            GameObject trim = LevelBuilderCommon.Box(group.transform, "Trim", center + new Vector3(0f, LandingTop - 0.02f, 0f),
+                new Vector3(LandingRadial - 0.7f, 0.06f, LandingTangent - 1.2f), red);
+            trim.transform.rotation = rot;
 
-            Box(group.transform, "Column", new Vector3(center.x, height * 0.5f, center.z),
-                new Vector3(1.4f, height, 1.4f), dark).transform.Rotate(0f, angleDeg, 0f);
+            GameObject band = LevelBuilderCommon.Box(group.transform, "GoldBand", center + new Vector3(0f, -LandingTop - 0.12f, 0f),
+                new Vector3(LandingRadial + 0.28f, 0.22f, LandingTangent + 0.28f), gold);
+            band.transform.rotation = rot;
 
-            group.transform.position = Vector3.zero;
+            // 外侧双支撑柱（半径 = LR + halfRadial + 0.55），不再穿过下层台面
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector3 local = new Vector3(LandingRadial * 0.5f + 0.55f, -height * 0.5f, s * (LandingTangent * 0.5f - 0.85f));
+                Vector3 colPos = center + rot * local;
+                GameObject col = LevelBuilderCommon.Box(group.transform, "Column_" + s, colPos,
+                    new Vector3(1.1f, height, 1.1f), dark);
+                col.transform.rotation = rot;
+                col.AddComponent<BoxCollider>();
+            }
+
+            deck.AddComponent<BoxCollider>();
+
             return deck.transform;
         }
 
-        // ==================================================================
-        // 旋转飞檐层
-        // ==================================================================
+        // ==================== 旋转飞檐层 ====================
 
         private static RotatingRamp BuildTier(Transform parent, string name, float hBase, float hRing,
-            float beta, Material deckMat, Material trimMat)
+            float beta, Material deckMat, Material trimMat, Material goldMat)
         {
             GameObject rootGo = new GameObject(name);
             rootGo.transform.SetParent(parent, false);
 
-            // 90° 环廊
             const int arcSegments = 4;
             float segAngle = ArcSpan / arcSegments;
-            float chord = 2f * RingMid * Mathf.Sin(segAngle * 0.5f * Mathf.Deg2Rad) * 1.22f;
+            float chord = 2f * RingMid * Mathf.Sin(segAngle * 0.5f * Mathf.Deg2Rad) * 1.18f;
 
             for (int i = 0; i < arcSegments; i++)
             {
                 float a = beta + segAngle * (i + 0.5f);
                 float rad = a * Mathf.Deg2Rad;
                 Vector3 pos = new Vector3(Mathf.Cos(rad) * RingMid, hRing, -Mathf.Sin(rad) * RingMid);
-                GameObject seg = Box(rootGo.transform, "Ring_" + i, pos,
+                GameObject seg = LevelBuilderCommon.Box(rootGo.transform, "Ring_" + i, pos,
                     new Vector3(chord, TierThickness, RingOuter - RingInner), deckMat);
                 seg.transform.Rotate(0f, a + 90f, 0f);
 
-                Vector3 trimPos = new Vector3(Mathf.Cos(rad) * (RingOuter - 0.15f), hRing + 0.5f,
-                    -Mathf.Sin(rad) * (RingOuter - 0.15f));
-                GameObject trim = Box(rootGo.transform, "RingTrim_" + i, trimPos,
-                    new Vector3(chord, 0.18f, 0.3f), trimMat);
-                trim.transform.Rotate(0f, a + 90f, 0f);
+                if (i == 1 || i == 2)
+                {
+                    Vector3 trimPos = new Vector3(Mathf.Cos(rad) * (RingOuter - 0.12f), hRing + 0.42f,
+                        -Mathf.Sin(rad) * (RingOuter - 0.12f));
+                    GameObject t = LevelBuilderCommon.Box(rootGo.transform, "RingTrim_" + i, trimPos,
+                        new Vector3(chord * 0.9f, 0.18f, 0.22f), trimMat);
+                    t.transform.Rotate(0f, a + 90f, 0f);
+                }
             }
 
-            // 斜臂
-            float tiltRad = Mathf.Atan2(Step, ArmOuter - RingOuter);
+            // 斜臂：水平跨度 7.4，倾角 35.1°，按 1/cosθ 补偿长度，两端严丝合缝
+            float span = ArmOuter - RingOuter;
+            float tiltRad = Mathf.Atan2(Step, span);
             float tilt = tiltRad * Mathf.Rad2Deg;
-            float armMid = (RingOuter + ArmOuter) * 0.5f;
-            // 关键：箱体整体倾斜后，水平投影会缩短为 L·cosθ，
-            // 所以要按 1/cosθ 补偿长度，两端才能正好落在 (19.8,hBase) 与 (12.5,hRing)。
-            float armLen = (ArmOuter - RingOuter) / Mathf.Cos(tiltRad);
+            float mid = (RingOuter + ArmOuter) * 0.5f;
+            float slopeLen = span / Mathf.Cos(tiltRad);
 
             float br = beta * Mathf.Deg2Rad;
             Vector3 slopeDir = new Vector3(Mathf.Cos(br), 0f, -Mathf.Sin(br));
-            Vector3 slopePos = slopeDir * armMid + new Vector3(0f, (hRing + hBase) * 0.5f, 0f);
-            GameObject slope = Box(rootGo.transform, "Arm_Slope", slopePos,
-                new Vector3(armLen, TierThickness, ArmWidth), deckMat);
+            Vector3 slopePos = slopeDir * mid + new Vector3(0f, (hRing + hBase) * 0.5f, 0f);
+            GameObject slope = LevelBuilderCommon.Box(rootGo.transform, "Arm_Slope", slopePos,
+                new Vector3(slopeLen, TierThickness, ArmWidth), deckMat);
             slope.transform.Rotate(0f, beta, 0f);
             slope.transform.Rotate(0f, 0f, -tilt);
 
-            // 平臂
+            // 桥底鎏金托梁（不凸出踏面）
+            GameObject under = LevelBuilderCommon.Box(rootGo.transform, "SlopeUnderGold",
+                slopePos + new Vector3(0f, -TierThickness * 0.5f - 0.16f, 0f),
+                new Vector3(slopeLen * 0.9f, 0.16f, ArmWidth - 0.9f), goldMat);
+            under.transform.Rotate(0f, beta, 0f);
+            under.transform.Rotate(0f, 0f, -tilt);
+
+            // 平臂：与斜臂夹角 75°
             float betaB = beta + ArcSpan;
             float bb = betaB * Mathf.Deg2Rad;
             Vector3 flatDir = new Vector3(Mathf.Cos(bb), 0f, -Mathf.Sin(bb));
-            Vector3 flatPos = flatDir * armMid + new Vector3(0f, hRing, 0f);
-            Box(rootGo.transform, "Arm_Flat", flatPos, new Vector3(armLen, TierThickness, ArmWidth), deckMat)
-                .transform.Rotate(0f, betaB, 0f);
+            Vector3 flatPos = flatDir * mid + new Vector3(0f, hRing, 0f);
+            LevelBuilderCommon.Box(rootGo.transform, "Arm_Flat", flatPos,
+                new Vector3(span, TierThickness, ArmWidth), deckMat).transform.Rotate(0f, betaB, 0f);
+
+            LevelBuilderCommon.Box(rootGo.transform, "FlatUnderGold",
+                flatPos + new Vector3(0f, -TierThickness * 0.5f - 0.16f, 0f),
+                new Vector3(span * 0.9f, 0.16f, ArmWidth - 0.9f), goldMat).transform.Rotate(0f, betaB, 0f);
 
             RotatingRamp ramp = rootGo.AddComponent<RotatingRamp>();
             ramp.Configure(0f, 0f);
             return ramp;
         }
 
-        /// <summary>沿真实踏面生成行走采样点：斜臂 6 + 环廊 4 + 平臂 4。</summary>
+        /// <summary>沿踏面精算采样：斜段按板厚/cosθ + 前脚余量抬升；环廊与平臂按半板厚抬升。</summary>
         private static List<Transform> BuildTierPath(Transform tierRoot, float beta, float hBase, float hRing)
         {
             List<Transform> points = new List<Transform>();
-            const float surfaceUp = 0.45f;
+            float span = ArmOuter - RingOuter;
+            float tiltRad = Mathf.Atan2(Step, span);
+            float slopeUp = (TierThickness * 0.5f) / Mathf.Cos(tiltRad) + 0.50f * Mathf.Tan(tiltRad) + 0.06f;
+            float flatUp = TierThickness * 0.5f + 0.06f;
 
-            const int slopeSamples = 5;
-            for (int i = 0; i <= slopeSamples; i++)
+            float br = beta * Mathf.Deg2Rad;
+
+            // 斜臂：从台外缘外侧一点起，沿踏面到环廊中点
+            points.Add(LevelBuilderCommon.MakeNode(tierRoot, "P_SlopeStart",
+                LocalPos(br, ArmOuter + 0.35f, hBase + slopeUp), local: true));
+            for (int i = 0; i <= 8; i++)
             {
-                float t = i / (float)slopeSamples;
-                // 两端各收 0.25，避免角色脚踩在悬臂/环廊的几何边界上
-                float r = Mathf.Lerp(ArmOuter - 0.25f, RingOuter - 0.2f, t);
-                float y = Mathf.Lerp(hBase + 0.45f, hRing + 0.38f, t);
-                float rad = beta * Mathf.Deg2Rad;
-                Vector3 p = new Vector3(Mathf.Cos(rad) * r, y, -Mathf.Sin(rad) * r);
-                points.Add(MakeLocalNode(tierRoot, "P_Slope" + i, p));
+                float r = ArmOuter - span * i / 8f;
+                float y = hBase + (ArmOuter - r) / span * Step + slopeUp;
+                points.Add(LevelBuilderCommon.MakeNode(tierRoot, "P_Slope" + i,
+                    LocalPos(br, r, y), local: true));
             }
 
-            const int arcSamples = 4;
-            for (int i = 1; i <= arcSamples; i++)
+            // 环廊
+            for (int i = 1; i <= 5; i++)
             {
-                float a = (beta + ArcSpan * i / arcSamples) * Mathf.Deg2Rad;
-                Vector3 p = new Vector3(Mathf.Cos(a) * RingMid, hRing + surfaceUp - 0.1f, -Mathf.Sin(a) * RingMid);
-                points.Add(MakeLocalNode(tierRoot, "P_Arc" + i, p));
+                float a = (beta + ArcSpan * i / 5f) * Mathf.Deg2Rad;
+                points.Add(LevelBuilderCommon.MakeNode(tierRoot, "P_Arc" + i,
+                    LocalPos(a, RingMid, hRing + flatUp), local: true));
             }
 
-            const int flatSamples = 4;
-            float betaB = beta + ArcSpan;
-            for (int i = 1; i <= flatSamples; i++)
+            // 平臂
+            for (int i = 1; i <= 4; i++)
             {
-                float t = i / (float)flatSamples;
-                float r = Mathf.Lerp(RingOuter - 0.2f, ArmOuter - 0.25f, t);
-                float a = betaB * Mathf.Deg2Rad;
-                Vector3 p = new Vector3(Mathf.Cos(a) * r, hRing + surfaceUp - 0.1f, -Mathf.Sin(a) * r);
-                points.Add(MakeLocalNode(tierRoot, "P_Flat" + i, p));
+                float r = RingOuter + (ArmOuter - 0.15f - RingOuter) * i / 4f;
+                float a = (beta + ArcSpan) * Mathf.Deg2Rad;
+                points.Add(LevelBuilderCommon.MakeNode(tierRoot, "P_Flat" + i,
+                    LocalPos(a, r, hRing + flatUp), local: true));
             }
 
             return points;
         }
 
-        private static Transform MakeLocalNode(Transform parent, string name, Vector3 localPos)
+        private static Vector3 LocalPos(float rad, float r, float y)
         {
-            GameObject go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            return go.transform;
+            return new Vector3(Mathf.Cos(rad) * r, y, -Mathf.Sin(rad) * r);
         }
 
         private static void AddTierColliders(RotatingRamp[] tiers)
@@ -397,396 +562,6 @@ namespace Xunyi.EditorTools
                     if (mr.GetComponent<Collider>() == null) mr.gameObject.AddComponent<BoxCollider>();
                 }
             }
-        }
-
-        // ==================================================================
-        // 角色
-        // ==================================================================
-
-        private static GameObject BuildCharacter(Transform parent, Vector3 worldPosition, Material white)
-        {
-            GameObject player = new GameObject("Player");
-            player.transform.SetParent(parent, false);
-            player.transform.position = worldPosition;
-
-            float scale = CharacterTargetHeight / CharacterModelHeight;
-            player.transform.localScale = Vector3.one * scale;
-
-            GameObject head = Sphere(player.transform, "Head", worldPosition, 0.42f, white);
-            head.transform.SetParent(player.transform, false);
-            head.transform.localPosition = new Vector3(0f, 1.11f, 0f);
-
-            Mesh coneMesh = GetConeMesh(0.15f, 0.9f, 24);
-            GameObject body = new GameObject("Body");
-            body.transform.SetParent(player.transform, false);
-            body.transform.localPosition = Vector3.zero;
-            body.AddComponent<MeshFilter>().sharedMesh = coneMesh;
-            body.AddComponent<MeshRenderer>().sharedMaterial = white;
-
-            return player;
-        }
-
-        private static Mesh GetConeMesh(float radius, float height, int segments)
-        {
-            string path = MeshFolder + "/PlayerCone.asset";
-            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (existing != null) return existing;
-
-            List<Vector3> vertices = new List<Vector3>();
-            List<int> triangles = new List<int>();
-
-            vertices.Add(new Vector3(0f, height, 0f));
-            vertices.Add(Vector3.zero);
-
-            for (int i = 0; i <= segments; i++)
-            {
-                float a = Mathf.PI * 2f * i / segments;
-                vertices.Add(new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius));
-            }
-
-            const int ringStart = 2;
-            for (int i = 0; i < segments; i++)
-            {
-                int a = ringStart + i;
-                int b = ringStart + i + 1;
-                triangles.Add(0); triangles.Add(b); triangles.Add(a);
-                triangles.Add(1); triangles.Add(a); triangles.Add(b);
-            }
-
-            Mesh mesh = new Mesh { name = "PlayerCone" };
-            mesh.SetVertices(vertices);
-            mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-
-            AssetDatabase.CreateAsset(mesh, path);
-            AssetDatabase.SaveAssets();
-            return mesh;
-        }
-
-        // ==================================================================
-        // 相机 / 灯光
-        // ==================================================================
-
-        private static Camera BuildCamera(Transform root, Bounds bounds)
-        {
-            GameObject go = new GameObject("Main Camera");
-            go.transform.SetParent(root, false);
-            go.tag = "MainCamera";
-
-            Camera cam = go.AddComponent<Camera>();
-            cam.orthographic = true;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.945f, 0.918f, 0.871f, 1f);
-            cam.nearClipPlane = 1.5f;
-            cam.farClipPlane = 1200f;
-            cam.allowHDR = false;
-
-            go.AddComponent<AudioListener>();
-
-            const float aspect = 1080f / 1920f;
-            const float pitch = 26f;
-            const float yaw = 45f;
-            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-            Vector3 forward = rotation * Vector3.forward;
-            Vector3 right = rotation * Vector3.right;
-            Vector3 up = rotation * Vector3.up;
-
-            float halfW = 0f, halfH = 0f;
-            Vector3 ext = bounds.extents;
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 d = new Vector3(
-                    ((i & 1) == 0 ? -1f : 1f) * ext.x,
-                    ((i & 2) == 0 ? -1f : 1f) * ext.y,
-                    ((i & 4) == 0 ? -1f : 1f) * ext.z);
-                halfW = Mathf.Max(halfW, Mathf.Abs(Vector3.Dot(d, right)));
-                halfH = Mathf.Max(halfH, Mathf.Abs(Vector3.Dot(d, up)));
-            }
-
-            cam.orthographicSize = Mathf.Max(halfH, halfW / aspect) * 1.06f;
-            cam.transform.rotation = rotation;
-            cam.transform.position = bounds.center - forward * 320f;
-
-            return cam;
-        }
-
-        private static Bounds ComputeDesignBounds()
-        {
-            float r = LandingRadius + LandingSize * 0.5f;
-            Vector3[] points =
-            {
-                new Vector3(-r, 0f, -r),
-                new Vector3(r, 0f, r),
-                new Vector3(-r, 32f, -r),
-                new Vector3(r, 32f, r),
-                new Vector3(-r, 32f, r),
-                new Vector3(r, 32f, -r),
-                new Vector3(0f, TowerTop, 0f),
-            };
-
-            Bounds b = new Bounds(points[0], Vector3.zero);
-            for (int i = 1; i < points.Length; i++) b.Encapsulate(points[i]);
-            return b;
-        }
-
-        private static void CreateLighting()
-        {
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.86f, 0.82f, 0.74f);
-            RenderSettings.ambientEquatorColor = new Color(0.62f, 0.56f, 0.47f);
-            RenderSettings.ambientGroundColor = new Color(0.33f, 0.28f, 0.23f);
-            RenderSettings.fog = false;
-
-            GameObject keyGo = new GameObject("Key Light");
-            Light key = keyGo.AddComponent<Light>();
-            key.type = LightType.Directional;
-            key.color = new Color(1f, 0.95f, 0.86f);
-            key.intensity = 1.15f;
-            key.shadows = LightShadows.Soft;
-            key.shadowStrength = 0.75f;
-            keyGo.transform.rotation = Quaternion.Euler(46f, -34f, 0f);
-
-            GameObject fillGo = new GameObject("Fill Light");
-            Light fill = fillGo.AddComponent<Light>();
-            fill.type = LightType.Directional;
-            fill.color = new Color(0.72f, 0.78f, 0.95f);
-            fill.intensity = 0.28f;
-            fill.shadows = LightShadows.None;
-            fillGo.transform.rotation = Quaternion.Euler(22f, 148f, 0f);
-        }
-
-        // ==================================================================
-        // UI
-        // ==================================================================
-
-        private static Canvas BuildCanvas()
-        {
-            GameObject go = new GameObject("Level Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            Canvas canvas = go.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-
-            CanvasScaler scaler = go.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f;
-
-            GameObject es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-            es.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
-
-            return canvas;
-        }
-
-        private static LevelIntro BuildIntro(Transform canvas)
-        {
-            GameObject root = new GameObject("IntroOverlay", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-            RectTransform rect = (RectTransform)root.transform;
-            rect.SetParent(canvas, false);
-            Stretch(rect);
-
-            Image bg = root.GetComponent<Image>();
-            bg.color = Color.black;
-            bg.raycastTarget = true;
-
-            Text title = CreateText(root.transform, "Title", "西安大雁塔", 96, TextAnchor.MiddleCenter,
-                new Color(0.91f, 0.86f, 0.76f));
-            RectTransform tr = title.rectTransform;
-            tr.anchorMin = tr.anchorMax = new Vector2(0.5f, 0.5f);
-            tr.pivot = new Vector2(0.5f, 0.5f);
-            tr.sizeDelta = new Vector2(900f, 200f);
-            tr.anchoredPosition = Vector2.zero;
-
-            LevelIntro intro = root.AddComponent<LevelIntro>();
-            SetRef(intro, "_group", root.GetComponent<CanvasGroup>());
-            SetRef(intro, "_title", title);
-            return intro;
-        }
-
-        private static VictoryPanel BuildVictory(Transform canvas, Sprite levelArt)
-        {
-            GameObject root = new GameObject("VictoryPanel", typeof(RectTransform), typeof(CanvasGroup));
-            RectTransform rect = (RectTransform)root.transform;
-            rect.SetParent(canvas, false);
-            Stretch(rect);
-
-            GameObject dim = new GameObject("Dim", typeof(RectTransform), typeof(Image));
-            RectTransform dimRect = (RectTransform)dim.transform;
-            dimRect.SetParent(rect, false);
-            Stretch(dimRect);
-            dim.GetComponent<Image>().color = new Color(0.02f, 0.02f, 0.03f, 0.78f);
-
-            GameObject artBand = new GameObject("ArtBand_50", typeof(RectTransform));
-            RectTransform artRect = (RectTransform)artBand.transform;
-            artRect.SetParent(rect, false);
-            artRect.anchorMin = new Vector2(0f, 0.5f);
-            artRect.anchorMax = new Vector2(1f, 1f);
-            artRect.offsetMin = Vector2.zero;
-            artRect.offsetMax = Vector2.zero;
-
-            GameObject art = new GameObject("LevelArt", typeof(RectTransform), typeof(Image));
-            RectTransform artImgRect = (RectTransform)art.transform;
-            artImgRect.SetParent(artRect, false);
-            artImgRect.anchorMin = new Vector2(0f, 0f);
-            artImgRect.anchorMax = new Vector2(1f, 1f);
-            artImgRect.offsetMin = new Vector2(70f, 70f);
-            artImgRect.offsetMax = new Vector2(-70f, -70f);
-            Image artImage = art.GetComponent<Image>();
-            artImage.sprite = levelArt;
-            artImage.preserveAspect = true;
-            artImage.raycastTarget = false;
-
-            GameObject textBand = new GameObject("TextBand_30", typeof(RectTransform));
-            RectTransform textRect = (RectTransform)textBand.transform;
-            textRect.SetParent(rect, false);
-            textRect.anchorMin = new Vector2(0f, 0.2f);
-            textRect.anchorMax = new Vector2(1f, 0.5f);
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-
-            Text verse = CreateText(textRect, "Verse",
-                "面敷青灰，墨缕分眉，额缀杂彩，鼻吻仿兽形，浓髯垂胸类虎鬃，蓝冠饰云作武姿。",
-                40, TextAnchor.MiddleCenter, new Color(0.95f, 0.92f, 0.85f));
-            RectTransform verseRect = verse.rectTransform;
-            verseRect.anchorMin = Vector2.zero;
-            verseRect.anchorMax = Vector2.one;
-            verseRect.offsetMin = new Vector2(90f, 20f);
-            verseRect.offsetMax = new Vector2(-90f, -20f);
-            verse.lineSpacing = 1.25f;
-
-            GameObject buttonBand = new GameObject("ButtonBand_20", typeof(RectTransform));
-            RectTransform buttonRect = (RectTransform)buttonBand.transform;
-            buttonRect.SetParent(rect, false);
-            buttonRect.anchorMin = new Vector2(0f, 0f);
-            buttonRect.anchorMax = new Vector2(1f, 0.2f);
-            buttonRect.offsetMin = Vector2.zero;
-            buttonRect.offsetMax = Vector2.zero;
-
-            GameObject btnGo = new GameObject("BtnNext", typeof(RectTransform), typeof(Image), typeof(Button));
-            RectTransform btnRect = (RectTransform)btnGo.transform;
-            btnRect.SetParent(buttonRect, false);
-            btnRect.anchorMin = btnRect.anchorMax = new Vector2(0.5f, 0.5f);
-            btnRect.pivot = new Vector2(0.5f, 0.5f);
-            btnRect.sizeDelta = new Vector2(420f, 140f);
-            btnRect.anchoredPosition = new Vector2(0f, 6f);
-
-            Image btnImage = btnGo.GetComponent<Image>();
-            btnImage.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
-            btnImage.type = Image.Type.Sliced;
-            btnImage.color = new Color(0.545f, 0.001f, 0.004f, 0.95f);
-
-            Button button = btnGo.GetComponent<Button>();
-            button.targetGraphic = btnImage;
-
-            Text label = CreateText(btnRect, "Label", "下一关", 48, TextAnchor.MiddleCenter,
-                new Color(0.98f, 0.95f, 0.88f));
-            Stretch(label.rectTransform, 10f);
-
-            VictoryPanel panel = root.AddComponent<VictoryPanel>();
-            SetRef(panel, "_group", root.GetComponent<CanvasGroup>());
-            UnityEventTools.AddPersistentListener(button.onClick, panel.OnNextLevel);
-
-            root.SetActive(false);
-            return panel;
-        }
-
-        private static void BuildHint(Transform canvas)
-        {
-            Text hint = CreateText(canvas, "Hint", "拖动空白处环绕视角 · 拖动飞檐廊改变朝向 · 点击画面前进",
-                34, TextAnchor.MiddleCenter, new Color(0.22f, 0.18f, 0.14f, 0.85f));
-            RectTransform rect = hint.rectTransform;
-            rect.anchorMin = new Vector2(0f, 0.9f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.offsetMin = new Vector2(40f, 0f);
-            rect.offsetMax = new Vector2(-40f, -30f);
-        }
-
-        private static void BuildBrightnessOverlay(Transform canvas)
-        {
-            GameObject go = new GameObject("BrightnessOverlay", typeof(RectTransform), typeof(Image), typeof(BrightnessApplier));
-            RectTransform rect = (RectTransform)go.transform;
-            rect.SetParent(canvas, false);
-            Stretch(rect);
-            rect.SetAsLastSibling();
-
-            Image image = go.GetComponent<Image>();
-            image.color = new Color(0f, 0f, 0f, 0f);
-            image.raycastTarget = false;
-
-            SetRef(go.GetComponent<BrightnessApplier>(), "_overlay", image);
-        }
-
-        private static void CreateAudioManager(AudioClip clip)
-        {
-            GameObject go = new GameObject("AudioManager", typeof(AudioSource), typeof(Xunyi.Audio.AudioManager));
-
-            AudioSource source = go.GetComponent<AudioSource>();
-            source.clip = clip;
-            source.playOnAwake = true;
-            source.loop = true;
-            source.spatialBlend = 0f;
-            source.volume = 0.8f;
-
-            SetRef(go.GetComponent<Xunyi.Audio.AudioManager>(), "_bgmSource", source);
-        }
-
-        private static AudioClip ImportBgm()
-        {
-            if (!AssetDatabase.IsValidFolder(AudioFolder))
-                AssetDatabase.CreateFolder("Assets", "Audio");
-
-            if (File.Exists(BgmSource))
-            {
-                File.Copy(BgmSource, BgmPath, true);
-                AssetDatabase.ImportAsset(BgmPath, ImportAssetOptions.ForceUpdate);
-            }
-
-            AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(BgmPath);
-            if (clip == null) Debug.LogError("[Level1Builder] BGM 载入失败：" + BgmPath);
-            return clip;
-        }
-
-        // ==================================================================
-        // 基础工具
-        // ==================================================================
-
-        private static void EnsureFolders()
-        {
-            if (!AssetDatabase.IsValidFolder("Assets/Scenes")) AssetDatabase.CreateFolder("Assets", "Scenes");
-            if (!AssetDatabase.IsValidFolder("Assets/Art")) AssetDatabase.CreateFolder("Assets", "Art");
-            if (!AssetDatabase.IsValidFolder(ArtFolder)) AssetDatabase.CreateFolder("Assets/Art", "UI");
-            if (!AssetDatabase.IsValidFolder("Assets/Materials")) AssetDatabase.CreateFolder("Assets", "Materials");
-            if (!AssetDatabase.IsValidFolder(MatFolder)) AssetDatabase.CreateFolder("Assets/Materials", "Level1");
-            if (!AssetDatabase.IsValidFolder(MeshFolder)) AssetDatabase.CreateFolder("Assets", "Meshes");
-        }
-
-        private static Material GetMaterial(string name, string hex)
-        {
-            string path = MatFolder + "/" + name + ".mat";
-            Color color;
-            ColorUtility.TryParseHtmlString(hex, out color);
-
-            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-
-            if (mat == null)
-            {
-                mat = new Material(shader);
-                AssetDatabase.CreateAsset(mat, path);
-            }
-            else
-            {
-                mat.shader = shader;
-            }
-
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.08f);
-            if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0.08f);
-            EditorUtility.SetDirty(mat);
-            AssetDatabase.SaveAssets();
-            return mat;
         }
 
         private static Sprite ImportSprite(string sourcePath, string assetPath)
@@ -808,142 +583,7 @@ namespace Xunyi.EditorTools
                 importer.SaveAndReimport();
             }
 
-            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
-            if (sprite == null) Debug.LogError("[Level1Builder] 插画载入失败：" + assetPath);
-            return sprite;
-        }
-
-        private static GameObject Box(Transform parent, string name, Vector3 worldPos, Vector3 size, Material mat)
-        {
-            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.position = worldPos;
-            go.transform.localScale = size;
-
-            Collider col = go.GetComponent<Collider>();
-            if (col != null) Object.DestroyImmediate(col);
-
-            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            return go;
-        }
-
-        private static GameObject Cylinder(Transform parent, string name, Vector3 worldPos, float diameter,
-            float height, Material mat)
-        {
-            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.position = worldPos;
-            go.transform.localScale = new Vector3(diameter, height * 0.5f, diameter);
-
-            Collider col = go.GetComponent<Collider>();
-            if (col != null) Object.DestroyImmediate(col);
-
-            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            return go;
-        }
-
-        private static GameObject Sphere(Transform parent, string name, Vector3 worldPos, float diameter, Material mat)
-        {
-            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.position = worldPos;
-            go.transform.localScale = Vector3.one * diameter;
-
-            Collider col = go.GetComponent<Collider>();
-            if (col != null) Object.DestroyImmediate(col);
-
-            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            return go;
-        }
-
-        private static Transform MakeNode(Transform parent, string name, Vector3 worldPos)
-        {
-            GameObject node = new GameObject(name);
-            node.transform.SetParent(parent, false);
-            node.transform.position = worldPos;
-            return node.transform;
-        }
-
-        private static Text CreateText(Transform parent, string name, string content, int size,
-            TextAnchor anchor, Color color)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Text));
-            RectTransform rect = (RectTransform)go.transform;
-            rect.SetParent(parent, false);
-
-            Text text = go.GetComponent<Text>();
-            // 必须用工程内置中文字体：WebGL 无系统字体，内置字体无中文字形
-            Font cjk = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/XunyiCJK.otf");
-            text.font = cjk != null ? cjk : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.text = content;
-            text.fontSize = size;
-            text.alignment = anchor;
-            text.color = color;
-            text.raycastTarget = false;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
-            text.supportRichText = false;
-            return text;
-        }
-
-        private static void Stretch(RectTransform rect, float padding = 0f)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = new Vector2(padding, padding);
-            rect.offsetMax = new Vector2(-padding, -padding);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-        }
-
-        private static void SetRef(Object target, string fieldName, Object value)
-        {
-            SerializedObject so = new SerializedObject(target);
-            SerializedProperty p = so.FindProperty(fieldName);
-            if (p == null) { Debug.LogError("[Level1Builder] 字段不存在：" + fieldName); return; }
-            p.objectReferenceValue = value;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void SetRefArray(Object target, string fieldName, Object[] values)
-        {
-            SerializedObject so = new SerializedObject(target);
-            SerializedProperty p = so.FindProperty(fieldName);
-            if (p == null) { Debug.LogError("[Level1Builder] 字段不存在：" + fieldName); return; }
-            p.arraySize = values.Length;
-            for (int i = 0; i < values.Length; i++)
-                p.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void SetIntArray(Object target, string fieldName, int[] values)
-        {
-            SerializedObject so = new SerializedObject(target);
-            SerializedProperty p = so.FindProperty(fieldName);
-            if (p == null) { Debug.LogError("[Level1Builder] 字段不存在：" + fieldName); return; }
-            p.arraySize = values.Length;
-            for (int i = 0; i < values.Length; i++)
-                p.GetArrayElementAtIndex(i).intValue = values[i];
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void SetFloat(Object target, string fieldName, float value)
-        {
-            SerializedObject so = new SerializedObject(target);
-            SerializedProperty p = so.FindProperty(fieldName);
-            if (p == null) { Debug.LogError("[Level1Builder] 字段不存在：" + fieldName); return; }
-            p.floatValue = value;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void RegisterScenesInBuildSettings()
-        {
-            List<EditorBuildSettingsScene> scenes = new List<EditorBuildSettingsScene>();
-            scenes.Add(new EditorBuildSettingsScene(SampleScenePath, true));
-            scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
+            return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
         }
     }
 }

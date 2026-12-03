@@ -18,6 +18,9 @@ namespace Xunyi.EditorTools
         {
             "Assets/Scenes/SampleScene.unity",
             "Assets/Scenes/Level1.unity",
+            "Assets/Scenes/Level2.unity",
+            "Assets/Scenes/Level3.unity",
+            "Assets/Scenes/Level4.unity",
         };
 
         [MenuItem("Tools/寻遗/修复中文字体")]
@@ -35,6 +38,7 @@ namespace Xunyi.EditorTools
 
             foreach (string path in ScenePaths)
             {
+                if (!System.IO.File.Exists(path)) continue;
                 var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
                 int changed = 0;
 

@@ -16,7 +16,19 @@ namespace Xunyi.Rendering
         {
             _material = material;
             renderPassEvent = RenderPassEvent.AfterRenderingTransparents;
-            ConfigureInput(ScriptableRenderPassInput.Color | ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal);
+
+            // WebGL/移动端：法线预通道要额外渲染一遍全屏 DepthNormals，代价最大，
+            // 这里只取 Color+Depth，勾线改用纯深度 Sobel（画质差异很小，帧率提升明显）。
+            if (Application.platform == RuntimePlatform.WebGLPlayer || Application.isMobilePlatform)
+            {
+                _material.EnableKeyword("INK_DEPTH_ONLY");
+                ConfigureInput(ScriptableRenderPassInput.Color | ScriptableRenderPassInput.Depth);
+            }
+            else
+            {
+                _material.DisableKeyword("INK_DEPTH_ONLY");
+                ConfigureInput(ScriptableRenderPassInput.Color | ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal);
+            }
         }
 
         public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)

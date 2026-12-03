@@ -212,7 +212,7 @@ namespace Xunyi.EditorTools
                 pitch: 26f, yaw: 45f, distance: 320f, padding: 0.94f,
                 followTarget: player.transform, followZoom: 0.70f);
             CameraOrbit orbit = camera.GetComponent<CameraOrbit>();
-            orbit.SetViewHeight(27.0f);
+            orbit.SetViewHeight(30.0f);
 
             LevelBuilderCommon.CreateAudioManager();
 

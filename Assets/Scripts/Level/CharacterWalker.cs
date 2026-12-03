@@ -216,9 +216,15 @@ namespace Xunyi.Level
             if (c != null && Physics.ComputePenetration(_probe, center, Quaternion.identity,
                     c, c.transform.position, c.transform.rotation, out Vector3 dir, out float dist))
             {
+                // 只处理「侧向」穿插：法线朝下/朝上都是与踏面的正常接触，横向推会来回抖
+                if (dir.y < -0.35f || dir.y > 0.75f) return;
+
                 Vector3 push = dir * dist;
                 push.y = 0f;
-                if (push.sqrMagnitude > 0.000001f) transform.position += push;
+                float m = push.magnitude;
+                if (m < 0.015f) return;                       // 微小穿插直接忽略
+                if (m > 0.10f) push *= 0.10f / m;             // 单帧限幅，避免被弹开
+                transform.position += push;
             }
         }
 
@@ -248,15 +254,15 @@ namespace Xunyi.Level
 
                     transform.position = Vector3.MoveTowards(prevPos, target, _speed * Time.deltaTime);
 
-                    // 胶囊贴地：以真实踏面修正高度，只抬高不下坠超过节点连线 0.5
+                    // 胶囊贴地：加死区 + 匀速逼近，避免与节点高度互相拉扯产生上下抖动
                     if (TryGround(transform.position, out float gy))
                     {
                         float goal = gy + 0.06f;
-                        if (goal > transform.position.y || transform.position.y - goal <= 0.5f)
+                        float diff = goal - transform.position.y;
+                        if (Mathf.Abs(diff) > 0.06f && diff <= 0.5f)
                         {
-                            float k = 1f - Mathf.Exp(-22f * Time.deltaTime);
                             Vector3 p = transform.position;
-                            p.y = Mathf.Lerp(p.y, goal, k);
+                            p.y = Mathf.MoveTowards(p.y, goal, 9f * Time.deltaTime);
                             transform.position = p;
                         }
                     }

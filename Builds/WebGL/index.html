@@ -28,7 +28,7 @@
 </head>
 <body>
   <div id="unity-container">
-    <canvas id="unity-canvas" width="1080" height="1920" tabindex="-1"></canvas>
+    <canvas id="unity-canvas" width="1280" height="720" tabindex="-1"></canvas>
     <div id="boot">
       <div class="title">寻 遗</div>
       <div class="bar"><div class="fill" id="boot-fill"></div></div>
@@ -87,7 +87,7 @@
 
   // 资源基地址：构建后由 WebGLBuilder 替换为 jsDelivr 地址（比 GitHub Pages 快约 10 倍）
   // 若 CDN 取不到（体积超限/被墙），自动回退到同站点直连，保证一定能进游戏。
-  var PRIMARY_BASE = "https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@3c418006ec/Builds/WebGL";
+  var PRIMARY_BASE = "https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@main/Builds/WebGL";
   var triedLocal = false;
 
   function startWith(base) {

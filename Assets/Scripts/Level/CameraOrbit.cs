@@ -33,7 +33,7 @@ namespace Xunyi.Level
         [SerializeField] private Vector3 _followCenter = Vector3.zero;
         [SerializeField] private Vector3 _followExtents = Vector3.zero;
         [Tooltip("恒定取景高度（世界单位）。关卡再大也不会把镜头推远，越小越近")]
-        [SerializeField] private float _maxViewHeight = 26.0f;
+        [SerializeField] private float _maxViewHeight = 28.0f;
 
         private Camera _camera;
         private float _fullSize;
@@ -219,6 +219,11 @@ namespace Xunyi.Level
             {
                 float size = _fullSize * (1f - (follow ? _followZoom * 0.7f : 0f));
                 if (_maxViewHeight > 0.5f) size = Mathf.Min(size, _maxViewHeight);
+
+                // 正交 size 是「垂直」半高：手机比 9:16 更窄，水平视野会被压缩，按比例补回来
+                const float refAspect = 9f / 16f;
+                float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : refAspect;
+                if (aspect < refAspect) size *= refAspect / Mathf.Max(0.2f, aspect);
                 _camera.orthographicSize = size;
             }
 

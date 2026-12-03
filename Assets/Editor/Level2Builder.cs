@@ -227,7 +227,7 @@ namespace Xunyi.EditorTools
                 new Color(0.45f, 0.62f, 0.61f), new Color(0.99f, 0.97f, 0.88f),
                 "Level2", 28f, 45f, 260f, 0.92f, player.transform, 0.87f);
 
-            cam.GetComponent<CameraOrbit>().SetViewHeight(26.0f);
+            cam.GetComponent<CameraOrbit>().SetViewHeight(28.0f);
 
             LevelBuilderCommon.CreateAudioManager();
 

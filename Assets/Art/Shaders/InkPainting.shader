@@ -18,6 +18,7 @@ Shader "Hidden/Xunyi/InkPainting"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile _ INK_DEPTH_ONLY
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
@@ -57,10 +58,14 @@ Shader "Hidden/Xunyi/InkPainting"
                 float c = LinearDepth(uv);
                 float depthEdge = saturate(length(float2(gx, gy)) / max(0.30, c * 0.05));
 
+            #ifndef INK_DEPTH_ONLY
                 float3 nc = SampleSceneNormals(uv);
                 float3 n0 = SampleSceneNormals(uv + float2(-t.x, -t.y)); float3 n1 = SampleSceneNormals(uv + float2(t.x, -t.y));
                 float3 n2 = SampleSceneNormals(uv + float2(-t.x, t.y));  float3 n3 = SampleSceneNormals(uv + float2(t.x, t.y));
                 float normalEdge = saturate((distance(nc, n0) + distance(nc, n1) + distance(nc, n2) + distance(nc, n3)) * 0.25 * 3.0);
+            #else
+                float normalEdge = 0.0;
+            #endif
 
                 return saturate(max(depthEdge, normalEdge));
             }

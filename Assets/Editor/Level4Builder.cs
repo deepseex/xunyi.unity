@@ -150,7 +150,7 @@ namespace Xunyi.EditorTools
                 new Color(0.56f, 0.44f, 0.39f), new Color(1.0f, 0.92f, 0.66f),
                 "Level4", 28f, DefaultYaw, 340f, 0.92f, player.transform, 0.87f);
 
-            cam.GetComponent<CameraOrbit>().SetViewHeight(26.0f);
+            cam.GetComponent<CameraOrbit>().SetViewHeight(28.0f);
 
             LevelBuilderCommon.CreateAudioManager();
 

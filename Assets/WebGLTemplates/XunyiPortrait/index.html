@@ -101,7 +101,17 @@
   // 资源基地址：构建后由 WebGLBuilder 替换为 jsDelivr 地址（比 GitHub Pages 快约 10 倍）
   // 若 CDN 取不到（体积超限/被墙），自动回退到同站点直连，保证一定能进游戏。
   var PRIMARY_BASE = "__BUILD_BASE__";
-  var triedLocal = false;
+  var _bases = null, _baseIdx = 0;
+  function nextBase() {
+    if (_bases === null) {
+      _bases = [PRIMARY_BASE];
+      if (PRIMARY_BASE.indexOf("gcore.jsdelivr.net") >= 0)
+        _bases.push(PRIMARY_BASE.replace("gcore.jsdelivr.net", "cdn.jsdelivr.net"));
+      _bases.push("");           // 最后兜底：同站点直连
+    }
+    _baseIdx++;
+    return _baseIdx < _bases.length ? _bases[_baseIdx] : null;
+  }
 
   function startWith(base) {
     var buildUrl = base + "/Build";
@@ -131,10 +141,10 @@
     var script = document.createElement('script');
     script.src = buildUrl + "/WebGL.loader.js";
     script.onerror = function () {
-      if (!triedLocal && base !== "") {
-        triedLocal = true;
-        tipText.textContent = 'CDN 不可用，正在改用站点直连…';
-        startWith("");
+      var nb = nextBase();
+      if (nb !== null) {
+        tipText.textContent = (nb === '' ? 'CDN 不可用，改用站点直连…' : 'CDN 较慢，切换备用线路…');
+        startWith(nb);
         return;
       }
       showFatal('加载器下载失败', '无法获取：\n' + script.src + '\n请检查网络后重试。');

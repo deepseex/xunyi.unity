@@ -55,15 +55,20 @@
   function layoutScreen() {
     var vw = window.innerWidth || document.documentElement.clientWidth;
     var vh = window.innerHeight || document.documentElement.clientHeight;
-    var w = Math.min(vw, vh * 16 / 9);      // 横屏 16:9 等比铺满
-    var h = w * 9 / 16;
-    container.style.width = w + 'px';
-    container.style.height = h + 'px';
+    // 铺满视口；渲染缓冲按当前宽高比设置，避免竖屏被拉伸变形
+    container.style.width = vw + 'px';
+    container.style.height = vh + 'px';
     canvas.style.width = '100%';
     canvas.style.height = '100%';
 
+    var maxSide = 1280;
+    var w, h;
+    if (vw <= vh) { w = Math.min(maxSide, vw); h = Math.round(w * vh / Math.max(1, vw)); }
+    else { h = Math.min(720, vh); w = Math.round(h * vw / Math.max(1, vh)); }
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+
     var rotate = document.getElementById('rotate-hint');
-    if (rotate) rotate.style.display = (vh > vw) ? 'flex' : 'none';   // 竖屏时提示横过来
+    if (rotate) rotate.style.display = 'none';
   }
   window.addEventListener('resize', layoutScreen);
   window.addEventListener('orientationchange', layoutScreen);
@@ -95,7 +100,7 @@
 
   // 资源基地址：构建后由 WebGLBuilder 替换为 jsDelivr 地址（比 GitHub Pages 快约 10 倍）
   // 若 CDN 取不到（体积超限/被墙），自动回退到同站点直连，保证一定能进游戏。
-  var PRIMARY_BASE = "https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@d983825bae/Builds/WebGL";
+  var PRIMARY_BASE = "https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@main/Builds/WebGL";
   var triedLocal = false;
 
   function startWith(base) {

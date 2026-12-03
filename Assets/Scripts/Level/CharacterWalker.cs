@@ -223,6 +223,10 @@ namespace Xunyi.Level
                 // 只处理「侧向」穿插：法线朝下/朝上都是与踏面的正常接触，横向推会来回抖
                 if (dir.y < -0.35f || dir.y > 0.75f) return;
 
+                // 低矮障碍（顶面在脚面上方 0.45 内）视为台阶：直接踏上去，绝不用横向推，
+                // 否则低帧率下单帧位移大，角色会在桥沿反复被推回 → 表现为「上桥卡住」
+                if (c.bounds.max.y <= transform.position.y + 0.45f) return;
+
                 Vector3 push = dir * dist;
                 push.y = 0f;
                 float m = push.magnitude;

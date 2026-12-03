@@ -24,11 +24,16 @@ namespace Xunyi.EditorTools
         public static void BuildWebGL()
         {
             // Gzip + 解压回退：wasm 从 20MB+ 压到 ~7MB，才能放进 jsDelivr（单文件上限 20MB）
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;   // 比 gzip 再小约 20%
             PlayerSettings.WebGL.decompressionFallback = true;
 
             // 9:16 竖屏：使用工程内自定义模板（默认模板是 960x600 横屏）
             PlayerSettings.WebGL.template = "PROJECT:XunyiPortrait";
+
+            // 代码裁剪：减小 wasm 体积（运行时不依赖反射，可安全开启）
+            PlayerSettings.SetManagedStrippingLevel(BuildTargetGroup.WebGL, ManagedStrippingLevel.High);
+            PlayerSettings.stripEngineCode = true;
+            PlayerSettings.SetIl2CppCompilerConfiguration(BuildTargetGroup.WebGL, Il2CppCompilerConfiguration.Release);
 
             AssetDatabase.SaveAssets();
 

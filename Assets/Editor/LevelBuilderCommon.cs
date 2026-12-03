@@ -1374,8 +1374,8 @@ namespace Xunyi.EditorTools
             string texPath = ArtFolder + "/" + fileName + "_Sky.png";
             string matPath = "Assets/Materials/" + fileName + "_Sky.mat";
 
-            const int w = 512;
-            const int h = 1024;
+            const int w = 256;
+            const int h = 512;
             Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             for (int y = 0; y < h; y++)
             {
@@ -1423,7 +1423,7 @@ namespace Xunyi.EditorTools
             {
                 ti.mipmapEnabled = false;
                 ti.wrapMode = TextureWrapMode.Clamp;
-                ti.maxTextureSize = 1024;
+                ti.maxTextureSize = 512;
                 ti.SaveAndReimport();
             }
 
@@ -1915,8 +1915,8 @@ namespace Xunyi.EditorTools
             Color mountainFar, Color mountainNear, Color accentColor, Color sunColor, int styleVariant)
         {
             string assetPath = ArtFolder + "/" + fileName;
-            const int w = 640;
-            const int h = 640;
+            const int w = 384;
+            const int h = 384;
             Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
 
             for (int y = 0; y < h; y++)

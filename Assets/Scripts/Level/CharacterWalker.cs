@@ -17,6 +17,8 @@ namespace Xunyi.Level
     {
         [SerializeField, Range(0.5f, 30f)] private float _speed = 15f;
         [SerializeField, Range(90f, 1080f)] private float _turnSpeed = 640f;
+        [Tooltip("物理安全网（贴地/侧向推挤）。关闭后角色完全按节点走，绝不会被碰撞卡住")]
+        [SerializeField] private bool _physicsSafety = false;
         [SerializeField, Range(0f, 0.4f)] private float _bobHeight = 0.08f;
         [SerializeField, Range(2f, 20f)] private float _bobFrequency = 11f;
 
@@ -263,7 +265,7 @@ namespace Xunyi.Level
                     transform.position = Vector3.MoveTowards(prevPos, target, _speed * Time.deltaTime);
 
                     // 胶囊贴地：加死区 + 匀速逼近，避免与节点高度互相拉扯产生上下抖动
-                    if (TryGround(transform.position, out float gy))
+                    if (_physicsSafety && TryGround(transform.position, out float gy))
                     {
                         float goal = gy + 0.06f;
                         float diff = goal - transform.position.y;
@@ -275,7 +277,7 @@ namespace Xunyi.Level
                         }
                     }
 
-                    ResolveSidePenetration();
+                    if (_physicsSafety) ResolveSidePenetration();
 
                     float moved = Vector3.Distance(prevPos, transform.position);
                     if (_ignorePushTimer > 0f) _ignorePushTimer -= Time.deltaTime;

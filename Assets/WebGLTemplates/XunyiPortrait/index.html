@@ -61,12 +61,7 @@
     canvas.style.width = '100%';
     canvas.style.height = '100%';
 
-    var maxSide = 1280;
-    var w, h;
-    if (vw <= vh) { w = Math.min(maxSide, vw); h = Math.round(w * vh / Math.max(1, vw)); }
-    else { h = Math.min(720, vh); w = Math.round(h * vw / Math.max(1, vh)); }
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-
+    // 注意：不要手动改 canvas.width/height，否则 Unity 的指针坐标映射会错位（点击失灵）
     var rotate = document.getElementById('rotate-hint');
     if (rotate) rotate.style.display = 'none';
   }

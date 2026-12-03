@@ -561,6 +561,10 @@ LevelBuilderCommon.SetStringArray(director, "_storyLines", new[]
                     if (mr.name != "Arm_Slope" && mr.name != "Arm_Flat" && !mr.name.StartsWith("Ring_")) continue;
                     if (mr.GetComponent<Collider>() == null) mr.gameObject.AddComponent<BoxCollider>();
                 }
+
+                // 手机友好：整层一块大点击区（细长飞檐很难点中）
+                LevelBuilderCommon.AddClickPad(tiers[i].transform, new Vector3(0f, 0f, 0f),
+                    new Vector3((ArmOuter - RingOuter) + 4f, 3.2f, ArmOuter * 1.6f));
             }
         }
 

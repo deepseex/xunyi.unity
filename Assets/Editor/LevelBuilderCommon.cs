@@ -528,6 +528,8 @@ namespace Xunyi.EditorTools
                 nodes[i] = MakeNode(go.transform, "P_" + i, new Vector3(x, 0.46f, 0f), local: true);
             }
 
+            AddClickPad(go.transform, Vector3.zero, new Vector3(halfLength * 2f + 1.4f, 2.6f, width + 1.8f));
+
             AddBoxCollidersToChildren(go.transform, new[] { "Deck" });
 
             RotatingRamp ramp = go.AddComponent<RotatingRamp>();
@@ -917,6 +919,7 @@ namespace Xunyi.EditorTools
                 Box(arm.transform, "Rail_" + sSide, new Vector3(length * 0.5f, 0.42f, sSide * (width * 0.5f - 0.14f)),
                     new Vector3(length - 0.4f, 0.3f, 0.16f), railMat, local: true);
             Cylinder(arm.transform, "Hub", Vector3.zero, 1.3f, 0.7f, goldMat, local: true);
+            AddClickPad(arm.transform, new Vector3(length * 0.5f, 0.2f, 0f), new Vector3(length + 1.2f, 2.4f, width + 1.6f));
 
             nodes = new Transform[2];
             nodes[0] = MakeNode(arm.transform, "P_Mid", new Vector3(length * 0.5f, 0.42f, 0f), local: true);
@@ -947,6 +950,7 @@ namespace Xunyi.EditorTools
                 Box(go.transform, "Rail_" + sSide, new Vector3(0f, 0.62f, sSide * 0.95f),
                     new Vector3(reach * 2f - 0.4f, 0.26f, 0.16f), trimMat, local: true);
             Cylinder(go.transform, "Hub", new Vector3(0f, 0.62f, 0f), 1.3f, 0.3f, goldMat, local: true);
+            AddClickPad(go.transform, new Vector3(0f, 0.3f, 0f), new Vector3(reach * 2f + 1.2f, 2.2f, 4.2f));
 
             nodes = new Transform[2];
             nodes[0] = MakeNode(go.transform, "P_L", new Vector3(-reach + 0.35f, 0.62f, 0f), local: true);
@@ -957,6 +961,19 @@ namespace Xunyi.EditorTools
             SetFloat(ramp, "_tolerance", 5f);
             EditorUtility.SetDirty(ramp);
             return ramp;
+        }
+
+        /// <summary>
+        /// 给机关加一个放大的隐形点击区：手机上细长桥面很难点中，
+        /// 用一块无渲染的 BoxCollider 包住整段桥身，点哪都能转。
+        /// </summary>
+        public static void AddClickPad(Transform mechanismRoot, Vector3 localCenter, Vector3 size)
+        {
+            GameObject pad = new GameObject("ClickPad");
+            pad.transform.SetParent(mechanismRoot, false);
+            pad.transform.localPosition = localCenter;
+            BoxCollider col = pad.AddComponent<BoxCollider>();
+            col.size = size;
         }
 
         /// <summary>题签：宣纸竖签，逐字写出唱词，末尾盖红印（code-poem-film 的做法）。</summary>

@@ -89,7 +89,7 @@ namespace Xunyi.EditorTools
         }
 
         // 构建产物里的 index.html 仍是模板占位符，这里写入 CDN 基地址
-        private const string CdnBase = "https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@main/Builds/WebGL";
+        private const string CdnBase = "";   // 同站点直连（CDN 由模板内的回退链兜底）
 
         private static void PatchIndexHtml(string outDir)
         {

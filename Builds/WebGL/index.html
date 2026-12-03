@@ -100,16 +100,14 @@
 
   // 资源基地址：构建后由 WebGLBuilder 替换为 jsDelivr 地址（比 GitHub Pages 快约 10 倍）
   // 若 CDN 取不到（体积超限/被墙），自动回退到同站点直连，保证一定能进游戏。
-  var PRIMARY_BASE = "https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@447fd99c65/Builds/WebGL";
+  var PRIMARY_BASE = "";
   var _bases = null, _baseIdx = 0;
   function nextBase() {
     if (_bases === null) {
-      _bases = [PRIMARY_BASE];
-      if (PRIMARY_BASE.indexOf("cdn.jsdelivr.net") >= 0)
-        _bases.push(PRIMARY_BASE.replace("cdn.jsdelivr.net", "gcore.jsdelivr.net"));
-      else if (PRIMARY_BASE.indexOf("gcore.jsdelivr.net") >= 0)
-        _bases.push(PRIMARY_BASE.replace("gcore.jsdelivr.net", "cdn.jsdelivr.net"));
-      _bases.push("");           // 最后兜底：同站点直连
+      _bases = [];
+      if (PRIMARY_BASE) _bases.push(PRIMARY_BASE);
+      _bases.push("");                                  // 同站点直连（最稳）
+      _bases.push("https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@447fd99c65/Builds/WebGL");   // CDN 兜底
     }
     _baseIdx++;
     return _baseIdx < _bases.length ? _bases[_baseIdx] : null;

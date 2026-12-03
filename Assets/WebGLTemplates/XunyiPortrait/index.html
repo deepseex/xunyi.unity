@@ -85,52 +85,64 @@
       '· 微信内请点右上角「…」→「在浏览器中打开」');
   }
 
-  // 资源基地址：构建后由脚本替换为 jsDelivr 地址（比 GitHub Pages 快约 10 倍）
-  var buildBase = "__BUILD_BASE__";
-  var buildUrl  = buildBase + "/Build";
-  var loaderUrl = buildUrl + "/WebGL.loader.js";
-  var config = {
-    dataUrl:      buildUrl + "/WebGL.data",
-    frameworkUrl: buildUrl + "/WebGL.framework.js",
-    codeUrl:      buildUrl + "/WebGL.wasm",
-    streamingAssetsUrl: "StreamingAssets",
-    companyName: "xunyi",
-    productName: "xunyi",
-    productVersion: "1.0",
-    showBanner: function (msg, type) {
-      if (type === 'error') showFatal('运行错误', msg);
-      else console.warn(msg);
-    }
-  };
+  // 资源基地址：构建后由 WebGLBuilder 替换为 jsDelivr 地址（比 GitHub Pages 快约 10 倍）
+  // 若 CDN 取不到（体积超限/被墙），自动回退到同站点直连，保证一定能进游戏。
+  var PRIMARY_BASE = "__BUILD_BASE__";
+  var triedLocal = false;
 
-  var startedAt = Date.now();
-  var lastPct = 0;
-  setInterval(function () {
-    if (!boot || boot.style.display === 'none') return;
-    var wait = Math.round((Date.now() - startedAt) / 1000);
-    if (lastPct > 0) pctText.textContent = '正在加载 ' + Math.round(lastPct * 100) + '%  ·  ' + wait + ' 秒';
-    else pctText.textContent = '正在加载… ' + wait + ' 秒';
-  }, 500);
+  function startWith(base) {
+    var buildUrl = base + "/Build";
+    var config = {
+      dataUrl:      buildUrl + "/WebGL.data.unityweb",
+      frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+      codeUrl:      buildUrl + "/WebGL.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "xunyi",
+      productName: "xunyi",
+      productVersion: "1.0",
+      showBanner: function (msg, type) {
+        if (type === 'error') showFatal('运行错误', msg);
+        else console.warn(msg);
+      }
+    };
 
-  var script = document.createElement('script');
-  script.src = loaderUrl;
-  script.onerror = function () {
-    showFatal('加载器下载失败', '无法获取：\n' + loaderUrl + '\n请检查网络后重试。');
-  };
-  script.onload = function () {
-    createUnityInstance(canvas, config, function (progress) {
-      lastPct = progress;
-      fill.style.width = Math.round(progress * 100) + '%';
-      pctText.textContent = '正在加载 ' + Math.round(progress * 100) + '%';
-      if (progress > 0.9) tipText.textContent = '正在初始化引擎…';
-    }).then(function (unityInstance) {
-      boot.style.display = 'none';
-      window.__xunyi = unityInstance;
-    }).catch(function (message) {
-      showFatal('游戏启动失败', message);
-    });
-  };
-  document.body.appendChild(script);
+    var startedAt = Date.now();
+    var lastPct = 0;
+    setInterval(function () {
+      if (!boot || boot.style.display === 'none') return;
+      var wait = Math.round((Date.now() - startedAt) / 1000);
+      if (lastPct > 0) pctText.textContent = '正在加载 ' + Math.round(lastPct * 100) + '%  ·  ' + wait + ' 秒';
+      else pctText.textContent = '正在加载… ' + wait + ' 秒';
+    }, 500);
+
+    var script = document.createElement('script');
+    script.src = buildUrl + "/WebGL.loader.js";
+    script.onerror = function () {
+      if (!triedLocal && base !== "") {
+        triedLocal = true;
+        tipText.textContent = 'CDN 不可用，正在改用站点直连…';
+        startWith("");
+        return;
+      }
+      showFatal('加载器下载失败', '无法获取：\n' + script.src + '\n请检查网络后重试。');
+    };
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (progress) {
+        lastPct = progress;
+        fill.style.width = Math.round(progress * 100) + '%';
+        pctText.textContent = '正在加载 ' + Math.round(progress * 100) + '%';
+        if (progress > 0.9) tipText.textContent = '正在初始化引擎…';
+      }).then(function (unityInstance) {
+        boot.style.display = 'none';
+        window.__xunyi = unityInstance;
+      }).catch(function (message) {
+        showFatal('游戏启动失败', message);
+      });
+    };
+    document.body.appendChild(script);
+  }
+
+  startWith(PRIMARY_BASE);
 </script>
 </body>
 </html>

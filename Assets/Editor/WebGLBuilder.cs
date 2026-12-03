@@ -23,9 +23,9 @@ namespace Xunyi.EditorTools
         [MenuItem("Tools/寻遗/构建 WebGL")]
         public static void BuildWebGL()
         {
-            // Unity 2022.3 的 API：PlayerSettings.WebGL.compressionFormat
-            // （Unity 6 才是 EditorUserBuildSettings.webGLCompressionFormat）
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            // Gzip + 解压回退：wasm 从 20MB+ 压到 ~7MB，才能放进 jsDelivr（单文件上限 20MB）
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
 
             // 9:16 竖屏：使用工程内自定义模板（默认模板是 960x600 横屏）
             PlayerSettings.WebGL.template = "PROJECT:XunyiPortrait";
@@ -74,6 +74,7 @@ namespace Xunyi.EditorTools
 
             if (summary.result == BuildResult.Succeeded)
             {
+                PatchIndexHtml(fullOut);
                 Debug.Log("[WebGLBuilder] 构建成功："
                     + (summary.totalSize / 1024f / 1024f).ToString("F1") + " MB，"
                     + summary.totalTime.TotalSeconds.ToString("F0") + " 秒");
@@ -85,6 +86,19 @@ namespace Xunyi.EditorTools
                     + "，错误数 " + summary.totalErrors);
                 EditorApplication.Exit(1);
             }
+        }
+
+        // 构建产物里的 index.html 仍是模板占位符，这里写入 CDN 基地址
+        private const string CdnBase = "https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@main/Builds/WebGL";
+
+        private static void PatchIndexHtml(string outDir)
+        {
+            string index = Path.Combine(outDir, "index.html");
+            if (!File.Exists(index)) { Debug.LogWarning("[WebGLBuilder] 未找到 index.html，跳过基地址替换"); return; }
+            string html = File.ReadAllText(index);
+            if (!html.Contains("__BUILD_BASE__")) { Debug.Log("[WebGLBuilder] 占位符已被替换，跳过"); return; }
+            File.WriteAllText(index, html.Replace("__BUILD_BASE__", CdnBase));
+            Debug.Log("[WebGLBuilder] 已写入资源基地址：" + CdnBase);
         }
 
         private static void Fail(string message)

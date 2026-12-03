@@ -210,10 +210,8 @@ namespace Xunyi.Level
                 halfW = halfW / scale * _fullSize;
                 halfH = halfH / scale * _fullSize;
 
-                Vector3 rel = _followTarget.position - _followCenter;
-                float cu = Mathf.Clamp(Vector3.Dot(rel, up), -halfH * _followZoom, halfH * _followZoom);
-                float cr = Mathf.Clamp(Vector3.Dot(rel, right), -halfW * _followZoom, halfW * _followZoom);
-                Vector3 desired = _followCenter + up * cu + right * cr;
+                // 直接居中跟随：不再做关卡边界夹取，否则角色走到关卡边缘会被挤到画外
+                Vector3 desired = _followTarget.position;
                 _pivot = Vector3.Lerp(_pivot, desired, 1f - Mathf.Exp(-_followLerp * Time.deltaTime));
             }
 

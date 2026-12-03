@@ -19,15 +19,12 @@ namespace Xunyi.EditorTools
 
             Level1Builder.BuildInternal(reopenMenu: false);
             Level2Builder.BuildInternal();
+            Level3Builder.BuildInternal();   // 重建 L3：场景与构建器保持一致（崖壁已移至关卡后方）
             Level4Builder.BuildInternal();
             MainMenuBuilder.Build();
 
             LevelBuilderCommon.RegisterAllScenesInBuildSettings();
             FontPatcher.FixAll();
-
-            // 第三关保持现有场景（用户手工修正过墙壁），仅确保它在 Build Settings 里
-            if (System.IO.File.Exists(LevelBuilderCommon.Level3ScenePath))
-                Debug.Log("[MobileWebGLBuild] 第三关场景保留未重建：" + LevelBuilderCommon.Level3ScenePath);
 
             WebGLBuilder.BuildWebGL();
             Debug.Log("[MobileWebGLBuild] 全部完成");

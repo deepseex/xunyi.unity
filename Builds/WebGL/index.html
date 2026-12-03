@@ -95,17 +95,31 @@
 
   // 资源基地址：构建后由 WebGLBuilder 替换为 jsDelivr 地址（比 GitHub Pages 快约 10 倍）
   // 若 CDN 取不到（体积超限/被墙），自动回退到同站点直连，保证一定能进游戏。
-  var PRIMARY_BASE = "";
-  var _bases = null, _baseIdx = 0;
+  // 资源顺序：gcore(最快) -> fastly -> cdn -> GitHub Pages 同站点 -> raw
+  var PRIMARY_BASE = "https://gcore.jsdelivr.net/gh/deepseex/xunyi.unity@70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL";
+  var _bases = [
+    "https://gcore.jsdelivr.net/gh/deepseex/xunyi.unity@70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL",
+    "https://fastly.jsdelivr.net/gh/deepseex/xunyi.unity@70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL",
+    "https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL",
+    "",
+    "https://raw.githubusercontent.com/deepseex/xunyi.unity/70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL"
+  ];
+  var _alt = 0;
+  try { _alt = parseInt(new URLSearchParams(location.search).get("alt") || "0", 10) || 0; } catch (e) {}
+  if (_alt < 0 || _alt >= _bases.length) _alt = 0;
+  var _baseIdx = _alt;
   function nextBase() {
-    if (_bases === null) {
-      _bases = [];
-      if (PRIMARY_BASE) _bases.push(PRIMARY_BASE);
-      _bases.push("");                                  // 同站点直连（最稳）
-      _bases.push("https://raw.githubusercontent.com/deepseex/xunyi.unity/e6668a2e9c/Builds/WebGL");   // CDN 兜底
-    }
     _baseIdx++;
     return _baseIdx < _bases.length ? _bases[_baseIdx] : null;
+  }
+  // 资源下载失败时换一条线路重开页面（比同页重试更干净）
+  function reloadNext() {
+    if (_alt + 1 < _bases.length) {
+      var q = location.pathname + "?alt=" + (_alt + 1);
+      location.replace(q);
+      return true;
+    }
+    return false;
   }
 
   function startWith(base) {
@@ -154,13 +168,14 @@
         boot.style.display = 'none';
         window.__xunyi = unityInstance;
       }).catch(function (message) {
+        if (reloadNext()) return;
         showFatal('游戏启动失败', message);
       });
     };
     document.body.appendChild(script);
   }
 
-  startWith(PRIMARY_BASE);
+  startWith(_bases[_alt]);
 </script>
 </body>
 </html>

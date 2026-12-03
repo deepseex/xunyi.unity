@@ -37,6 +37,7 @@ namespace Xunyi.Level
         private CapsuleCollider _probe;
         private Collider[] _overlapBuffer = new Collider[32];
         private float _stepAccum;
+        private float _stuckTime;
 
         public bool IsWalking => _routine != null;
         public float BodyHeight => _bodyHeight;
@@ -207,9 +208,12 @@ namespace Xunyi.Level
             return false;
         }
 
+        private float _ignorePushTimer;
+
         private void ResolveSidePenetration()
         {
             if (_probe == null) return;
+            if (_ignorePushTimer > 0f) return;
             if (CheckCapsule(transform.position, out Collider c)) return;
 
             Vector3 center = CapsuleCenter(transform.position);
@@ -222,8 +226,8 @@ namespace Xunyi.Level
                 Vector3 push = dir * dist;
                 push.y = 0f;
                 float m = push.magnitude;
-                if (m < 0.015f) return;                       // 微小穿插直接忽略
-                if (m > 0.10f) push *= 0.10f / m;             // 单帧限幅，避免被弹开
+                // 小穿透忽略（否则贴面行走会持续抖）；大穿透必须全额推开，限幅会把角色「顶」在原地
+                if (m < 0.05f) return;
                 transform.position += push;
             }
         }
@@ -270,6 +274,17 @@ namespace Xunyi.Level
                     ResolveSidePenetration();
 
                     float moved = Vector3.Distance(prevPos, transform.position);
+                    if (_ignorePushTimer > 0f) _ignorePushTimer -= Time.deltaTime;
+
+                    // 卡死自恢复：连续 0.4 秒几乎没动，就先关掉侧向推挤把路走通
+                    if (moved < 0.006f) _stuckTime += Time.deltaTime;
+                    else _stuckTime = 0f;
+                    if (_stuckTime > 0.4f)
+                    {
+                        _stuckTime = 0f;
+                        _ignorePushTimer = 0.6f;
+                    }
+
                     _stepAccum += moved;
                     if (_stepAccum >= 2.2f)
                     {

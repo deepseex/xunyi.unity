@@ -133,6 +133,9 @@ namespace Xunyi.Level
             if (pointer.press.wasPressedThisFrame) TryBegin(pointer);
             else if (pointer.press.isPressed && _dragging) ContinueDrag(pointer);
             else if (pointer.press.wasReleasedThisFrame && _dragging) EndDrag();
+
+            // 关键：空闲时也要每帧刷新，否则「跟随行者」的插值不会推进，镜头会定在原地
+            Apply();
         }
 
         private void TryBegin(Pointer pointer)

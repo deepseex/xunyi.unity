@@ -245,8 +245,8 @@ namespace Xunyi.EditorTools
             }
             LevelBuilderCommon.Sphere(tower.transform, "Finial", new Vector3(0f, 15.6f, 0f), 1.5f, gold, local: true);
 
-            // 整面崖壁（含壁龛与九层楼）后移到 z = -20，作为纯背景，不再横穿关卡
-            bg.transform.position = new Vector3(0f, 0f, -42f);
+            // 整面崖壁（含壁龛与九层楼）移到关卡后方（世界 z≈88），作为纯背景
+            bg.transform.position = new Vector3(0f, 0f, 66f);
 
             LevelBuilderCommon.BuildCloudCluster(bg.transform, "Cloud_1", new Vector3(-28f, 24f, 4f), 1.5f, cloud, 0.3f);
             LevelBuilderCommon.BuildCloudCluster(bg.transform, "Cloud_2", new Vector3(28f, 26f, 2f), 1.4f, cloud, 2.2f);

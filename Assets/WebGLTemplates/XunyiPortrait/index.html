@@ -20,6 +20,9 @@
   #boot .pct { font-size: 13px; color: #9a9a9a; }
   #boot .tip { font-size: 12px; color: #6c6c6c; max-width: 78%; text-align: center; line-height: 1.7; }
 
+  #rotate-hint { display: none; position: absolute; inset: 0; z-index: 30; background: rgba(6,6,8,.94);
+                 align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+                 color: #d9c39a; font-size: 16px; letter-spacing: 3px; }
   #fatal { display: none; position: fixed; inset: 0; z-index: 99; background: #111; padding: 22px;
            box-sizing: border-box; overflow: auto; white-space: pre-wrap; word-break: break-word; }
   #fatal h2 { color: #ff6b6b; font-size: 17px; margin: 0 0 10px; }
@@ -28,6 +31,8 @@
 </head>
 <body>
   <div id="unity-container">
+    <div id="rotate-hint">请旋转手机 · 横屏游玩</div>
+
     <canvas id="unity-canvas" width="1280" height="720" tabindex="-1"></canvas>
     <div id="boot">
       <div class="title">寻 遗</div>
@@ -47,19 +52,22 @@
   var pctText   = document.getElementById('boot-pct');
   var tipText   = document.getElementById('boot-tip');
 
-  function layoutPortrait() {
+  function layoutScreen() {
     var vw = window.innerWidth || document.documentElement.clientWidth;
     var vh = window.innerHeight || document.documentElement.clientHeight;
-    var w = Math.min(vw, vh * 9 / 16);
-    var h = w * 16 / 9;
+    var w = Math.min(vw, vh * 16 / 9);      // 横屏 16:9 等比铺满
+    var h = w * 9 / 16;
     container.style.width = w + 'px';
     container.style.height = h + 'px';
     canvas.style.width = '100%';
     canvas.style.height = '100%';
+
+    var rotate = document.getElementById('rotate-hint');
+    if (rotate) rotate.style.display = (vh > vw) ? 'flex' : 'none';   // 竖屏时提示横过来
   }
-  window.addEventListener('resize', layoutPortrait);
-  window.addEventListener('orientationchange', layoutPortrait);
-  layoutPortrait();
+  window.addEventListener('resize', layoutScreen);
+  window.addEventListener('orientationchange', layoutScreen);
+  layoutScreen();
 
   function showFatal(title, detail) {
     if (boot) boot.style.display = 'none';

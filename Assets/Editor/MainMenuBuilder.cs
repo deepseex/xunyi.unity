@@ -491,7 +491,7 @@ namespace Xunyi.EditorTools
                     // 到圆角矩形的归一化距离（<1 在内部）
                     float nx = Mathf.Abs(u - 0.5f) * 2f;
                     float ny = Mathf.Abs(v - 0.5f) * 2f;
-                    float r = 0.34f;
+                    float r = 0.46f;
                     float dx = Mathf.Max(0f, nx - 1f + r);
                     float dy = Mathf.Max(0f, ny - 1f + r);
                     float dist = Mathf.Sqrt(dx * dx + dy * dy) / r;
@@ -505,10 +505,10 @@ namespace Xunyi.EditorTools
                     float edge = 1f + wobble;
 
                     // 柔边：外沿 12% 渐隐
-                    float a = Mathf.SmoothStep(1.02f, 0.86f, sdf / edge);
+                    float a = Mathf.SmoothStep(1.00f, 0.78f, sdf / edge);
 
                     // 淡墨晕：内部靠边略深（纸吸墨），中心偏淡
-                    float rim = Mathf.SmoothStep(0.55f, 1.0f, sdf) * 0.22f;
+                    float rim = Mathf.SmoothStep(0.45f, 1.0f, sdf) * 0.16f;
                     float grain = (Mathf.PerlinNoise(u * 9f, v * 9f) - 0.5f) * 0.10f;
 
                     float shade = Mathf.Clamp01(1f - rim + grain);
@@ -591,9 +591,7 @@ namespace Xunyi.EditorTools
             tOutline.effectColor = new Color(0.72f, 0.52f, 0.20f, 0.9f);
             tOutline.effectDistance = new Vector2(2f, -2f);
 
-            Outline buttonOutline = go.AddComponent<Outline>();
-            buttonOutline.effectColor = new Color(0.82f, 0.64f, 0.30f, 0.9f);
-            buttonOutline.effectDistance = new Vector2(2f, -2f);
+
 
             return button;
         }

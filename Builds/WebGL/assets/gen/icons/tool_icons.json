@@ -1,0 +1,1063 @@
+{
+  "id": "06_icon_tools",
+  "version": "v01",
+  "generated_at": "2026-12-16 19:05:29",
+  "group": "assets/gen/icons/",
+  "size": [
+    256,
+    256
+  ],
+  "anchor_px": [
+    128,
+    128
+  ],
+  "anchor_norm": [
+    0.5,
+    0.5
+  ],
+  "budget": {
+    "per_icon_bytes": 25600,
+    "total_bytes": 153600
+  },
+  "total_bytes": 76510,
+  "total_kb": 74.72,
+  "count": 6,
+  "palette_hex": {
+    "P": "#E9D8A6",
+    "D": "#1B1410",
+    "A": "#C9822B",
+    "C": "#A63A2B",
+    "G": "#4F7F6A",
+    "I": "#27445C",
+    "B": "#3A2A1E",
+    "H": "#5A4230"
+  },
+  "hud_slots": {
+    "cut": "tool_knife",
+    "patch": null,
+    "preview": null,
+    "note": "HUD 工具带三格为 cut（推刀·刻）/ patch（补皮）/ preview（验影）。06 组里只有斜口刻刀与 cut 对应，已替换该格占位 SVG；patch 与 preview 在 06 六件中无对应物件，保留原占位 SVG。其余五枚（tool_iron/tool_brush/tool_cloth/tool_needle/tool_dish）已备好统一入口 toolIcons.ts，供后续章节/图鉴/收集卡调用。"
+  },
+  "master": {
+    "file": "art-source/gen/06_icon_tools_v01.png",
+    "size": [
+      1536,
+      1024
+    ],
+    "cell": 512,
+    "layout": "3×2：上排 knife/iron/brush；下排 cloth/needle/dish"
+  },
+  "palette_stats": {
+    "method": {
+      "master_512": "512 母版绘制口径：build_icons.py 逐像素硬标签（alpha>0.5 的实心像素严格归属八色之一：P/D/A/C/G/I + 暖褐两阶 B #3A2A1E、H #5A4230，不插值），按各枚实心像素数加权。v02 重绘后褐黑 D #1B1410 只作墨线，暖褐 B/H 承担原暗部面。",
+      "webp_nearest": "落盘 WebP 回读口径：解码后 alpha≥128 的可见像素按 RGB 欧氏距离最近归入八色板；其中 2px 墨线缩到 256 后的抗锯齿/WebP 有损混合像素会落在 D 与暖褐 B/H 之间，故仅作对照。",
+      "webp_pure_tol24": "落盘 WebP 回读·纯色口径：解码后 alpha≥128 且离八色板最近距离 ≤24 的像素才计入（其余视为混合像素），按纯色像素数加权。"
+    },
+    "per_icon_512_master": {
+      "tool_knife": {
+        "P": 19.58,
+        "D": 32.05,
+        "A": 28.46,
+        "C": 0.0,
+        "G": 0.0,
+        "I": 9.26,
+        "B": 6.01,
+        "H": 4.64
+      },
+      "tool_iron": {
+        "P": 0.86,
+        "D": 19.17,
+        "A": 41.74,
+        "C": 0.0,
+        "G": 0.96,
+        "I": 9.38,
+        "B": 15.51,
+        "H": 12.38
+      },
+      "tool_brush": {
+        "P": 20.67,
+        "D": 35.5,
+        "A": 30.99,
+        "C": 6.23,
+        "G": 0.0,
+        "I": 0.0,
+        "B": 4.05,
+        "H": 2.56
+      },
+      "tool_cloth": {
+        "P": 15.7,
+        "D": 9.38,
+        "A": 37.1,
+        "C": 3.51,
+        "G": 0.0,
+        "I": 0.0,
+        "B": 19.79,
+        "H": 14.52
+      },
+      "tool_needle": {
+        "P": 17.92,
+        "D": 53.09,
+        "A": 2.1,
+        "C": 15.52,
+        "G": 0.0,
+        "I": 0.0,
+        "B": 11.38,
+        "H": 0.0
+      },
+      "tool_dish": {
+        "P": 48.42,
+        "D": 14.96,
+        "A": 18.12,
+        "C": 6.01,
+        "G": 3.96,
+        "I": 1.42,
+        "B": 0.0,
+        "H": 7.12
+      }
+    },
+    "global_weighted_pct_512_master": {
+      "P": 23.19,
+      "D": 18.09,
+      "A": 29.9,
+      "C": 3.77,
+      "G": 1.48,
+      "I": 3.4,
+      "B": 10.39,
+      "H": 9.8
+    },
+    "global_weighted_sum_512_master": 100.02,
+    "global_opaque_px_512_master": 307021,
+    "per_icon_webp_nearest": {
+      "tool_knife": {
+        "P": 19.02,
+        "D": 22.82,
+        "A": 25.51,
+        "C": 2.35,
+        "G": 0.78,
+        "I": 8.89,
+        "B": 13.17,
+        "H": 7.46
+      },
+      "tool_iron": {
+        "P": 0.82,
+        "D": 14.5,
+        "A": 38.9,
+        "C": 1.36,
+        "G": 1.38,
+        "I": 7.37,
+        "B": 19.49,
+        "H": 16.18
+      },
+      "tool_brush": {
+        "P": 19.96,
+        "D": 26.07,
+        "A": 28.34,
+        "C": 8.81,
+        "G": 0.95,
+        "I": 0.0,
+        "B": 8.12,
+        "H": 7.75
+      },
+      "tool_cloth": {
+        "P": 15.26,
+        "D": 8.03,
+        "A": 35.0,
+        "C": 6.74,
+        "G": 0.31,
+        "I": 0.0,
+        "B": 19.0,
+        "H": 15.67
+      },
+      "tool_needle": {
+        "P": 16.7,
+        "D": 35.39,
+        "A": 2.24,
+        "C": 6.1,
+        "G": 1.79,
+        "I": 0.0,
+        "B": 16.8,
+        "H": 20.98
+      },
+      "tool_dish": {
+        "P": 47.01,
+        "D": 9.08,
+        "A": 17.75,
+        "C": 6.04,
+        "G": 5.57,
+        "I": 1.3,
+        "B": 4.05,
+        "H": 9.2
+      }
+    },
+    "global_weighted_pct_webp_nearest": {
+      "P": 22.49,
+      "D": 12.9,
+      "A": 28.17,
+      "C": 4.97,
+      "G": 2.35,
+      "I": 2.86,
+      "B": 13.34,
+      "H": 12.92
+    },
+    "global_weighted_sum_webp_nearest": 100.0,
+    "global_opaque_px_webp": 76708,
+    "per_icon_webp_pure_tol24": {
+      "tool_knife": {
+        "P": 21.18,
+        "D": 25.51,
+        "A": 24.24,
+        "C": 0.0,
+        "G": 0.0,
+        "I": 10.69,
+        "B": 11.56,
+        "H": 6.83
+      },
+      "tool_iron": {
+        "P": 0.47,
+        "D": 15.85,
+        "A": 39.5,
+        "C": 0.0,
+        "G": 0.69,
+        "I": 7.17,
+        "B": 20.65,
+        "H": 15.67
+      },
+      "tool_brush": {
+        "P": 20.3,
+        "D": 35.52,
+        "A": 26.03,
+        "C": 5.64,
+        "G": 0.0,
+        "I": 0.0,
+        "B": 8.18,
+        "H": 4.33
+      },
+      "tool_cloth": {
+        "P": 11.12,
+        "D": 11.87,
+        "A": 30.27,
+        "C": 3.56,
+        "G": 0.0,
+        "I": 0.0,
+        "B": 27.21,
+        "H": 15.97
+      },
+      "tool_needle": {
+        "P": 16.41,
+        "D": 48.63,
+        "A": 0.0,
+        "C": 0.7,
+        "G": 0.0,
+        "I": 0.0,
+        "B": 20.01,
+        "H": 14.25
+      },
+      "tool_dish": {
+        "P": 53.74,
+        "D": 8.58,
+        "A": 14.05,
+        "C": 5.2,
+        "G": 4.55,
+        "I": 1.27,
+        "B": 2.75,
+        "H": 9.86
+      }
+    },
+    "pure_cover_pct_tol24": {
+      "tool_knife": 74.52,
+      "tool_iron": 82.55,
+      "tool_brush": 65.84,
+      "tool_cloth": 61.16,
+      "tool_needle": 65.21,
+      "tool_dish": 75.93
+    },
+    "global_weighted_pct_webp_pure_tol24": {
+      "P": 23.82,
+      "D": 15.18,
+      "A": 25.66,
+      "C": 2.85,
+      "G": 1.7,
+      "I": 3.23,
+      "B": 14.99,
+      "H": 12.56
+    },
+    "global_weighted_sum_webp_pure_tol24": 99.99,
+    "global_pure_px_webp": 55459
+  },
+  "icons": [
+    {
+      "order": 1,
+      "id": "tool_knife",
+      "zh": "斜口刻刀",
+      "en": "bevel-blade carving knife",
+      "grid_cell": "上排左",
+      "file": "tool_knife.webp",
+      "path": "assets/gen/icons/tool_knife.webp",
+      "runtime_file": "web/public/assets/gen/icons/tool_knife.webp",
+      "master_file": "art-source/gen/processed/06_icons/tool_knife.png",
+      "sheet_cell_512": [
+        0,
+        0
+      ],
+      "target_long_edge_512": 384,
+      "source_bbox_xyxy": [
+        169,
+        377,
+        682,
+        1016
+      ],
+      "placed_bbox_512": [
+        101,
+        64,
+        412,
+        448
+      ],
+      "size": [
+        256,
+        256
+      ],
+      "bytes": 9402,
+      "kb": 9.18,
+      "anchor_px": [
+        128,
+        128
+      ],
+      "anchor_norm": [
+        0.5,
+        0.5
+      ],
+      "bbox_px": [
+        51,
+        32,
+        206,
+        223
+      ],
+      "bbox_size": [
+        155,
+        191
+      ],
+      "margins_px": {
+        "left": 51,
+        "top": 32,
+        "right": 50,
+        "bottom": 33,
+        "min_px": 32,
+        "min_pct": 12.5
+      },
+      "bbox_center_px": [
+        128.5,
+        127.5
+      ],
+      "white_space_pct": 90.59,
+      "opaque_pct": 9.41,
+      "opaque_px": 6166,
+      "alpha_zero_pct": 88.88,
+      "semi_pct": 3.1,
+      "palette_pct": {
+        "P": 19.02,
+        "D": 22.82,
+        "A": 25.51,
+        "C": 2.35,
+        "G": 0.78,
+        "I": 8.89,
+        "B": 13.17,
+        "H": 7.46
+      },
+      "palette_512_master": {
+        "P": 19.58,
+        "D": 32.05,
+        "A": 28.46,
+        "C": 0.0,
+        "G": 0.0,
+        "I": 9.26,
+        "B": 6.01,
+        "H": 4.64
+      },
+      "decoded_checks": {
+        "opaque_palette_dist_mean": 17.36,
+        "opaque_palette_dist_max": 95.41,
+        "edge_px": 2032,
+        "edge_palette_dist_mean": 29.06,
+        "edge_palette_dist_max": 109.68,
+        "edge_gray_like_px": 2,
+        "vis_px": 6711,
+        "pure_cover_pct_tol24": 74.52,
+        "pure_palette_pct_tol24": {
+          "P": 21.18,
+          "D": 25.51,
+          "A": 24.24,
+          "C": 0.0,
+          "G": 0.0,
+          "I": 10.69,
+          "B": 11.56,
+          "H": 6.83
+        },
+        "pure_palette_px_tol24": 4595
+      },
+      "master_512": {
+        "opaque_px": 24697,
+        "white_space_pct": 90.58,
+        "margins_px": {
+          "left": 101,
+          "top": 64,
+          "right": 100,
+          "bottom": 64,
+          "min_px": 64,
+          "min_pct": 12.5
+        },
+        "bbox_px": [
+          101,
+          64,
+          412,
+          448
+        ]
+      },
+      "hud_slot": "cut"
+    },
+    {
+      "order": 2,
+      "id": "tool_iron",
+      "zh": "铜熨斗",
+      "en": "copper flat iron",
+      "grid_cell": "上排中",
+      "file": "tool_iron.webp",
+      "path": "assets/gen/icons/tool_iron.webp",
+      "runtime_file": "web/public/assets/gen/icons/tool_iron.webp",
+      "master_file": "art-source/gen/processed/06_icons/tool_iron.png",
+      "sheet_cell_512": [
+        512,
+        0
+      ],
+      "target_long_edge_512": 362,
+      "source_bbox_xyxy": [
+        761,
+        384,
+        1305,
+        984
+      ],
+      "placed_bbox_512": [
+        91,
+        75,
+        420,
+        437
+      ],
+      "size": [
+        256,
+        256
+      ],
+      "bytes": 14134,
+      "kb": 13.8,
+      "anchor_px": [
+        128,
+        128
+      ],
+      "anchor_norm": [
+        0.5,
+        0.5
+      ],
+      "bbox_px": [
+        46,
+        38,
+        210,
+        218
+      ],
+      "bbox_size": [
+        164,
+        180
+      ],
+      "margins_px": {
+        "left": 46,
+        "top": 38,
+        "right": 46,
+        "bottom": 38,
+        "min_px": 38,
+        "min_pct": 14.84
+      },
+      "bbox_center_px": [
+        128.0,
+        128.0
+      ],
+      "white_space_pct": 72.5,
+      "opaque_pct": 27.5,
+      "opaque_px": 18024,
+      "alpha_zero_pct": 69.89,
+      "semi_pct": 4.94,
+      "palette_pct": {
+        "P": 0.82,
+        "D": 14.5,
+        "A": 38.9,
+        "C": 1.36,
+        "G": 1.38,
+        "I": 7.37,
+        "B": 19.49,
+        "H": 16.18
+      },
+      "palette_512_master": {
+        "P": 0.86,
+        "D": 19.17,
+        "A": 41.74,
+        "C": 0.0,
+        "G": 0.96,
+        "I": 9.38,
+        "B": 15.51,
+        "H": 12.38
+      },
+      "decoded_checks": {
+        "opaque_palette_dist_mean": 11.76,
+        "opaque_palette_dist_max": 92.51,
+        "edge_px": 3237,
+        "edge_palette_dist_mean": 27.14,
+        "edge_palette_dist_max": 114.72,
+        "edge_gray_like_px": 5,
+        "vis_px": 18738,
+        "pure_cover_pct_tol24": 82.55,
+        "pure_palette_pct_tol24": {
+          "P": 0.47,
+          "D": 15.85,
+          "A": 39.5,
+          "C": 0.0,
+          "G": 0.69,
+          "I": 7.17,
+          "B": 20.65,
+          "H": 15.67
+        },
+        "pure_palette_px_tol24": 14878
+      },
+      "master_512": {
+        "opaque_px": 72102,
+        "white_space_pct": 72.5,
+        "margins_px": {
+          "left": 91,
+          "top": 75,
+          "right": 92,
+          "bottom": 75,
+          "min_px": 75,
+          "min_pct": 14.65
+        },
+        "bbox_px": [
+          91,
+          75,
+          420,
+          437
+        ]
+      },
+      "hud_slot": null
+    },
+    {
+      "order": 3,
+      "id": "tool_brush",
+      "zh": "毛笔",
+      "en": "bamboo-shaft brush",
+      "grid_cell": "上排右",
+      "file": "tool_brush.webp",
+      "path": "assets/gen/icons/tool_brush.webp",
+      "runtime_file": "web/public/assets/gen/icons/tool_brush.webp",
+      "master_file": "art-source/gen/processed/06_icons/tool_brush.png",
+      "sheet_cell_512": [
+        1024,
+        0
+      ],
+      "target_long_edge_512": 384,
+      "source_bbox_xyxy": [
+        1514,
+        339,
+        1887,
+        1035
+      ],
+      "placed_bbox_512": [
+        152,
+        64,
+        358,
+        448
+      ],
+      "size": [
+        256,
+        256
+      ],
+      "bytes": 7360,
+      "kb": 7.19,
+      "anchor_px": [
+        128,
+        128
+      ],
+      "anchor_norm": [
+        0.5,
+        0.5
+      ],
+      "bbox_px": [
+        77,
+        32,
+        178,
+        224
+      ],
+      "bbox_size": [
+        101,
+        192
+      ],
+      "margins_px": {
+        "left": 77,
+        "top": 32,
+        "right": 78,
+        "bottom": 32,
+        "min_px": 32,
+        "min_pct": 12.5
+      },
+      "bbox_center_px": [
+        127.5,
+        128.0
+      ],
+      "white_space_pct": 94.7,
+      "opaque_pct": 5.3,
+      "opaque_px": 3472,
+      "alpha_zero_pct": 93.18,
+      "semi_pct": 2.82,
+      "palette_pct": {
+        "P": 19.96,
+        "D": 26.07,
+        "A": 28.34,
+        "C": 8.81,
+        "G": 0.95,
+        "I": 0.0,
+        "B": 8.12,
+        "H": 7.75
+      },
+      "palette_512_master": {
+        "P": 20.67,
+        "D": 35.5,
+        "A": 30.99,
+        "C": 6.23,
+        "G": 0.0,
+        "I": 0.0,
+        "B": 4.05,
+        "H": 2.56
+      },
+      "decoded_checks": {
+        "opaque_palette_dist_mean": 22.54,
+        "opaque_palette_dist_max": 94.62,
+        "edge_px": 1847,
+        "edge_palette_dist_mean": 29.76,
+        "edge_palette_dist_max": 110.55,
+        "edge_gray_like_px": 2,
+        "vis_px": 3888,
+        "pure_cover_pct_tol24": 65.84,
+        "pure_palette_pct_tol24": {
+          "P": 20.3,
+          "D": 35.52,
+          "A": 26.03,
+          "C": 5.64,
+          "G": 0.0,
+          "I": 0.0,
+          "B": 8.18,
+          "H": 4.33
+        },
+        "pure_palette_px_tol24": 2286
+      },
+      "master_512": {
+        "opaque_px": 13911,
+        "white_space_pct": 94.69,
+        "margins_px": {
+          "left": 152,
+          "top": 64,
+          "right": 154,
+          "bottom": 64,
+          "min_px": 64,
+          "min_pct": 12.5
+        },
+        "bbox_px": [
+          152,
+          64,
+          358,
+          448
+        ]
+      },
+      "hud_slot": null
+    },
+    {
+      "order": 4,
+      "id": "tool_cloth",
+      "zh": "粗布卷",
+      "en": "rolled coarse cloth",
+      "grid_cell": "下排左",
+      "file": "tool_cloth.webp",
+      "path": "assets/gen/icons/tool_cloth.webp",
+      "runtime_file": "web/public/assets/gen/icons/tool_cloth.webp",
+      "master_file": "art-source/gen/processed/06_icons/tool_cloth.png",
+      "sheet_cell_512": [
+        0,
+        512
+      ],
+      "target_long_edge_512": 364,
+      "source_bbox_xyxy": [
+        136,
+        1184,
+        664,
+        1712
+      ],
+      "placed_bbox_512": [
+        74,
+        74,
+        438,
+        438
+      ],
+      "size": [
+        256,
+        256
+      ],
+      "bytes": 19064,
+      "kb": 18.62,
+      "anchor_px": [
+        128,
+        128
+      ],
+      "anchor_norm": [
+        0.5,
+        0.5
+      ],
+      "bbox_px": [
+        38,
+        38,
+        219,
+        219
+      ],
+      "bbox_size": [
+        181,
+        181
+      ],
+      "margins_px": {
+        "left": 38,
+        "top": 38,
+        "right": 37,
+        "bottom": 37,
+        "min_px": 37,
+        "min_pct": 14.45
+      },
+      "bbox_center_px": [
+        128.5,
+        128.5
+      ],
+      "white_space_pct": 66.57,
+      "opaque_pct": 33.43,
+      "opaque_px": 21911,
+      "alpha_zero_pct": 64.39,
+      "semi_pct": 4.1,
+      "palette_pct": {
+        "P": 15.26,
+        "D": 8.03,
+        "A": 35.0,
+        "C": 6.74,
+        "G": 0.31,
+        "I": 0.0,
+        "B": 19.0,
+        "H": 15.67
+      },
+      "palette_512_master": {
+        "P": 15.7,
+        "D": 9.38,
+        "A": 37.1,
+        "C": 3.51,
+        "G": 0.0,
+        "I": 0.0,
+        "B": 19.79,
+        "H": 14.52
+      },
+      "decoded_checks": {
+        "opaque_palette_dist_mean": 23.23,
+        "opaque_palette_dist_max": 91.09,
+        "edge_px": 2687,
+        "edge_palette_dist_mean": 17.79,
+        "edge_palette_dist_max": 97.85,
+        "edge_gray_like_px": 2,
+        "vis_px": 22617,
+        "pure_cover_pct_tol24": 61.16,
+        "pure_palette_pct_tol24": {
+          "P": 11.12,
+          "D": 11.87,
+          "A": 30.27,
+          "C": 3.56,
+          "G": 0.0,
+          "I": 0.0,
+          "B": 27.21,
+          "H": 15.97
+        },
+        "pure_palette_px_tol24": 13401
+      },
+      "master_512": {
+        "opaque_px": 87667,
+        "white_space_pct": 66.56,
+        "margins_px": {
+          "left": 74,
+          "top": 74,
+          "right": 74,
+          "bottom": 74,
+          "min_px": 74,
+          "min_pct": 14.45
+        },
+        "bbox_px": [
+          74,
+          74,
+          438,
+          438
+        ]
+      },
+      "hud_slot": null
+    },
+    {
+      "order": 5,
+      "id": "tool_needle",
+      "zh": "骨针穿线",
+      "en": "bone needle with thread",
+      "grid_cell": "下排中",
+      "file": "tool_needle.webp",
+      "path": "assets/gen/icons/tool_needle.webp",
+      "runtime_file": "web/public/assets/gen/icons/tool_needle.webp",
+      "master_file": "art-source/gen/processed/06_icons/tool_needle.png",
+      "sheet_cell_512": [
+        512,
+        512
+      ],
+      "target_long_edge_512": 384,
+      "source_bbox_xyxy": [
+        814,
+        1181,
+        1234,
+        1781
+      ],
+      "placed_bbox_512": [
+        120,
+        64,
+        392,
+        449
+      ],
+      "size": [
+        256,
+        256
+      ],
+      "bytes": 10120,
+      "kb": 9.88,
+      "anchor_px": [
+        128,
+        128
+      ],
+      "anchor_norm": [
+        0.5,
+        0.5
+      ],
+      "bbox_px": [
+        61,
+        32,
+        196,
+        224
+      ],
+      "bbox_size": [
+        135,
+        192
+      ],
+      "margins_px": {
+        "left": 61,
+        "top": 32,
+        "right": 60,
+        "bottom": 32,
+        "min_px": 32,
+        "min_pct": 12.5
+      },
+      "bbox_center_px": [
+        128.5,
+        128.0
+      ],
+      "white_space_pct": 95.65,
+      "opaque_pct": 4.35,
+      "opaque_px": 2851,
+      "alpha_zero_pct": 93.18,
+      "semi_pct": 4.55,
+      "palette_pct": {
+        "P": 16.7,
+        "D": 35.39,
+        "A": 2.24,
+        "C": 6.1,
+        "G": 1.79,
+        "I": 0.0,
+        "B": 16.8,
+        "H": 20.98
+      },
+      "palette_512_master": {
+        "P": 17.92,
+        "D": 53.09,
+        "A": 2.1,
+        "C": 15.52,
+        "G": 0.0,
+        "I": 0.0,
+        "B": 11.38,
+        "H": 0.0
+      },
+      "decoded_checks": {
+        "opaque_palette_dist_mean": 22.48,
+        "opaque_palette_dist_max": 94.2,
+        "edge_px": 2984,
+        "edge_palette_dist_mean": 35.71,
+        "edge_palette_dist_max": 107.58,
+        "edge_gray_like_px": 29,
+        "vis_px": 3591,
+        "pure_cover_pct_tol24": 65.21,
+        "pure_palette_pct_tol24": {
+          "P": 16.41,
+          "D": 48.63,
+          "A": 0.0,
+          "C": 0.7,
+          "G": 0.0,
+          "I": 0.0,
+          "B": 20.01,
+          "H": 14.25
+        },
+        "pure_palette_px_tol24": 1859
+      },
+      "master_512": {
+        "opaque_px": 11487,
+        "white_space_pct": 95.62,
+        "margins_px": {
+          "left": 120,
+          "top": 64,
+          "right": 120,
+          "bottom": 63,
+          "min_px": 63,
+          "min_pct": 12.3
+        },
+        "bbox_px": [
+          120,
+          64,
+          392,
+          449
+        ]
+      },
+      "hud_slot": null
+    },
+    {
+      "order": 6,
+      "id": "tool_dish",
+      "zh": "小瓷碟",
+      "en": "small porcelain dish",
+      "grid_cell": "下排右",
+      "file": "tool_dish.webp",
+      "path": "assets/gen/icons/tool_dish.webp",
+      "runtime_file": "web/public/assets/gen/icons/tool_dish.webp",
+      "master_file": "art-source/gen/processed/06_icons/tool_dish.png",
+      "sheet_cell_512": [
+        1024,
+        512
+      ],
+      "target_long_edge_512": 360,
+      "source_bbox_xyxy": [
+        1397,
+        1203,
+        1903,
+        1691
+      ],
+      "placed_bbox_512": [
+        74,
+        82,
+        436,
+        429
+      ],
+      "size": [
+        256,
+        256
+      ],
+      "bytes": 16430,
+      "kb": 16.04,
+      "anchor_px": [
+        128,
+        128
+      ],
+      "anchor_norm": [
+        0.5,
+        0.5
+      ],
+      "bbox_px": [
+        38,
+        41,
+        218,
+        214
+      ],
+      "bbox_size": [
+        180,
+        173
+      ],
+      "margins_px": {
+        "left": 38,
+        "top": 41,
+        "right": 38,
+        "bottom": 42,
+        "min_px": 38,
+        "min_pct": 14.84
+      },
+      "bbox_center_px": [
+        128.0,
+        127.5
+      ],
+      "white_space_pct": 62.95,
+      "opaque_pct": 37.05,
+      "opaque_px": 24284,
+      "alpha_zero_pct": 61.09,
+      "semi_pct": 3.45,
+      "palette_pct": {
+        "P": 47.01,
+        "D": 9.08,
+        "A": 17.75,
+        "C": 6.04,
+        "G": 5.57,
+        "I": 1.3,
+        "B": 4.05,
+        "H": 9.2
+      },
+      "palette_512_master": {
+        "P": 48.42,
+        "D": 14.96,
+        "A": 18.12,
+        "C": 6.01,
+        "G": 3.96,
+        "I": 1.42,
+        "B": 0.0,
+        "H": 7.12
+      },
+      "decoded_checks": {
+        "opaque_palette_dist_mean": 15.16,
+        "opaque_palette_dist_max": 95.46,
+        "edge_px": 2259,
+        "edge_palette_dist_mean": 36.27,
+        "edge_palette_dist_max": 113.37,
+        "edge_gray_like_px": 78,
+        "vis_px": 24828,
+        "pure_cover_pct_tol24": 75.93,
+        "pure_palette_pct_tol24": {
+          "P": 53.74,
+          "D": 8.58,
+          "A": 14.05,
+          "C": 5.2,
+          "G": 4.55,
+          "I": 1.27,
+          "B": 2.75,
+          "H": 9.86
+        },
+        "pure_palette_px_tol24": 18440
+      },
+      "master_512": {
+        "opaque_px": 97157,
+        "white_space_pct": 62.94,
+        "margins_px": {
+          "left": 74,
+          "top": 82,
+          "right": 76,
+          "bottom": 83,
+          "min_px": 74,
+          "min_pct": 14.45
+        },
+        "bbox_px": [
+          74,
+          82,
+          436,
+          429
+        ]
+      },
+      "hud_slot": null
+    }
+  ]
+}

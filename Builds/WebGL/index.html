@@ -1,181 +1,27 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>寻遗 · 大雁塔</title>
-<style>
-  html, body { margin: 0; padding: 0; height: 100%; background: #0b0b0d; overflow: hidden; color: #eee;
-               font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
-  #unity-container { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
-                     width: 100vw; height: 100vh; background: #0b0b0d; }
-  #unity-canvas { width: 100%; height: 100%; display: block; background: #0b0b0d; }
-
-  #boot { position: absolute; inset: 0; display: flex; flex-direction: column;
-          align-items: center; justify-content: center; gap: 18px; z-index: 20; background: #0b0b0d; }
-  #boot .title { font-size: 20px; letter-spacing: 6px; color: #d9c39a; }
-  #boot .bar { width: 62%; max-width: 320px; height: 6px; border-radius: 3px; background: #2a2a2e; overflow: hidden; }
-  #boot .fill { width: 0%; height: 100%; background: linear-gradient(90deg, #8b0001, #d9a441); transition: width .2s; }
-  #boot .pct { font-size: 13px; color: #9a9a9a; }
-  #boot .tip { font-size: 12px; color: #6c6c6c; max-width: 78%; text-align: center; line-height: 1.7; }
-
-  #rotate-hint { display: none; position: absolute; inset: 0; z-index: 30; background: rgba(6,6,8,.94);
-                 align-items: center; justify-content: center; flex-direction: column; gap: 14px;
-                 color: #d9c39a; font-size: 16px; letter-spacing: 3px; }
-  #fatal { display: none; position: fixed; inset: 0; z-index: 99; background: #111; padding: 22px;
-           box-sizing: border-box; overflow: auto; white-space: pre-wrap; word-break: break-word; }
-  #fatal h2 { color: #ff6b6b; font-size: 17px; margin: 0 0 10px; }
-  #fatal .hint { color: #8ab; margin-top: 14px; font-size: 13px; }
-</style>
-</head>
-<body>
-  <div id="unity-container">
-    <div id="rotate-hint">请旋转手机 · 横屏游玩</div>
-
-    <canvas id="unity-canvas" width="1280" height="720" tabindex="-1"></canvas>
-    <div id="boot">
-      <div class="title">寻 遗</div>
-      <div class="bar"><div class="fill" id="boot-fill"></div></div>
-      <div class="pct" id="boot-pct">正在加载 0%</div>
-      <div class="tip" id="boot-tip">首次加载需要下载约 18 MB，请稍候</div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1C1714" />
+    <meta name="description" content="《寻遗·照夜》M1 手感原型：第三章「推刀·镂刻」——推皮走刀，让光从刀口漏出来。" />
+    <meta property="og:title" content="寻遗·照夜｜一盏将熄的走马灯" />
+    <meta property="og:description" content="竖屏灯影叙事解谜 · 第三章「推刀·镂刻」可玩原型（程序占位美术）" />
+    <title>寻遗·照夜｜推刀·镂刻（M1 原型）</title>
+    <script type="module" crossorigin src="./assets/index-CP8Kk1x8.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/pixi-DF7UMB7R.js">
+    <link rel="stylesheet" crossorigin href="./assets/style-BWzTo2ht.css">
+  </head>
+  <body>
+    <div id="letterbox" aria-hidden="true"></div>
+    <div id="stage" data-hint="none" data-tool="cut" data-mode="boot">
+      <div id="canvas-host" role="img" aria-label="影窗：背光透亮的刻案上皮影人「巡灯」，沿墨线推皮走刀，刻透处会漏出灯光。"></div>
+      <div id="ui-root"></div>
+      <div id="safe-probe" aria-hidden="true"></div>
     </div>
-  </div>
-  <div id="fatal"><h2 id="fatal-title">启动失败</h2><div id="fatal-body"></div>
-    <div class="hint">请把上面这段文字截图发给开发者。</div></div>
-
-<script>
-  var container = document.getElementById('unity-container');
-  var canvas    = document.getElementById('unity-canvas');
-  var boot      = document.getElementById('boot');
-  var fill      = document.getElementById('boot-fill');
-  var pctText   = document.getElementById('boot-pct');
-  var tipText   = document.getElementById('boot-tip');
-
-  function layoutScreen() {
-    var vw = window.innerWidth || document.documentElement.clientWidth;
-    var vh = window.innerHeight || document.documentElement.clientHeight;
-    // 铺满视口；渲染缓冲按当前宽高比设置，避免竖屏被拉伸变形
-    container.style.width = vw + 'px';
-    container.style.height = vh + 'px';
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-
-    // 注意：不要手动改 canvas.width/height，否则 Unity 的指针坐标映射会错位（点击失灵）
-    var rotate = document.getElementById('rotate-hint');
-    if (rotate) rotate.style.display = 'none';
-  }
-  window.addEventListener('resize', layoutScreen);
-  window.addEventListener('orientationchange', layoutScreen);
-  layoutScreen();
-
-  function showFatal(title, detail) {
-    if (boot) boot.style.display = 'none';
-    document.getElementById('fatal-title').textContent = title;
-    document.getElementById('fatal-body').textContent = String(detail === undefined ? '' : detail);
-    document.getElementById('fatal').style.display = 'block';
-  }
-
-  window.addEventListener('error', function (e) {
-    showFatal('运行错误', (e.message || '') + (e.filename ? '\n' + e.filename + ':' + e.lineno : ''));
-  });
-  window.addEventListener('unhandledrejection', function (e) {
-    var r = e.reason;
-    showFatal('异步错误', (r && (r.message || r.stack)) || String(r));
-  });
-
-  var gl2ok = false;
-  try { gl2ok = !!document.createElement('canvas').getContext('webgl2'); } catch (err) {}
-  if (!gl2ok) {
-    showFatal('浏览器不支持 WebGL 2.0',
-      '当前浏览器无法创建 WebGL 2.0 上下文。\n\n' +
-      '· iOS 请升级到 15.0+\n· 鸿蒙请用系统浏览器最新版或 Chrome\n' +
-      '· 微信内请点右上角「…」→「在浏览器中打开」');
-  }
-
-  // 资源基地址：构建后由 WebGLBuilder 替换为 jsDelivr 地址（比 GitHub Pages 快约 10 倍）
-  // 若 CDN 取不到（体积超限/被墙），自动回退到同站点直连，保证一定能进游戏。
-  // 资源顺序：gcore(最快) -> fastly -> cdn -> GitHub Pages 同站点 -> raw
-  var PRIMARY_BASE = "https://gcore.jsdelivr.net/gh/deepseex/xunyi.unity@70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL";
-  var _bases = [
-    "https://gcore.jsdelivr.net/gh/deepseex/xunyi.unity@70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL",
-    "https://fastly.jsdelivr.net/gh/deepseex/xunyi.unity@70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL",
-    "https://cdn.jsdelivr.net/gh/deepseex/xunyi.unity@70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL",
-    "",
-    "https://raw.githubusercontent.com/deepseex/xunyi.unity/70ce3df64694dee9a0e2284bdde8d68bb836e4c2/Builds/WebGL"
-  ];
-  var _alt = 0;
-  try { _alt = parseInt(new URLSearchParams(location.search).get("alt") || "0", 10) || 0; } catch (e) {}
-  if (_alt < 0 || _alt >= _bases.length) _alt = 0;
-  var _baseIdx = _alt;
-  function nextBase() {
-    _baseIdx++;
-    return _baseIdx < _bases.length ? _bases[_baseIdx] : null;
-  }
-  // 资源下载失败时换一条线路重开页面（比同页重试更干净）
-  function reloadNext() {
-    if (_alt + 1 < _bases.length) {
-      var q = location.pathname + "?alt=" + (_alt + 1);
-      location.replace(q);
-      return true;
-    }
-    return false;
-  }
-
-  function startWith(base) {
-    var buildUrl = base + "/Build";
-    var config = {
-      dataUrl:      buildUrl + "/WebGL.data.unityweb",
-      frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
-      codeUrl:      buildUrl + "/WebGL.wasm.unityweb",
-      streamingAssetsUrl: "StreamingAssets",
-      companyName: "xunyi",
-      productName: "xunyi",
-      productVersion: "1.0",
-      showBanner: function (msg, type) {
-        if (type === 'error') showFatal('运行错误', msg);
-        else console.warn(msg);
-      }
-    };
-
-    var startedAt = Date.now();
-    var lastPct = 0;
-    setInterval(function () {
-      if (!boot || boot.style.display === 'none') return;
-      var wait = Math.round((Date.now() - startedAt) / 1000);
-      if (lastPct > 0) pctText.textContent = '正在加载 ' + Math.round(lastPct * 100) + '%  ·  ' + wait + ' 秒';
-      else pctText.textContent = '正在加载… ' + wait + ' 秒';
-    }, 500);
-
-    var script = document.createElement('script');
-    script.src = buildUrl + "/WebGL.loader.js";
-    script.onerror = function () {
-      var nb = nextBase();
-      if (nb !== null) {
-        tipText.textContent = (nb === '' ? 'CDN 不可用，改用站点直连…' : 'CDN 较慢，切换备用线路…');
-        startWith(nb);
-        return;
-      }
-      showFatal('加载器下载失败', '无法获取：\n' + script.src + '\n请检查网络后重试。');
-    };
-    script.onload = function () {
-      createUnityInstance(canvas, config, function (progress) {
-        lastPct = progress;
-        fill.style.width = Math.round(progress * 100) + '%';
-        pctText.textContent = '正在加载 ' + Math.round(progress * 100) + '%';
-        if (progress > 0.9) tipText.textContent = '正在初始化引擎…';
-      }).then(function (unityInstance) {
-        boot.style.display = 'none';
-        window.__xunyi = unityInstance;
-      }).catch(function (message) {
-        if (reloadNext()) return;
-        showFatal('游戏启动失败', message);
-      });
-    };
-    document.body.appendChild(script);
-  }
-
-  startWith(_bases[_alt]);
-</script>
-</body>
+    <noscript>本原型需要启用 JavaScript 与 WebGL2。</noscript>
+  </body>
 </html>
